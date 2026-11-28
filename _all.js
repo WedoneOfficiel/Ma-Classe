@@ -1383,35 +1383,54 @@ function mcNationalCurriculumCatalog(components,techSeries=[],generalSpecialties
   ]);
  }
  if(selected.has('Lycée professionnel')){
+  const bacReferenceOld='Arrêté du 27 octobre 2025 modifiant l’arrêté du 21 novembre 2018 ; grille Bac Pro applicable en seconde/première';
+  const bacReferenceTerminal='Arrêté du 22 avril 2026 modifiant l’arrêté du 21 novembre 2018 ; grille terminale applicable à la rentrée 2026';
+  const annual=(hours,details,reference)=>[null,String(hours)+' heures annuelles. '+details,'annual_volume',reference];
   const bacSecond=[
-   ['Français, histoire-géographie et EMC',3.5,'105 h annuelles en seconde, moyenne sur 30 semaines. Les disciplines sont regroupées dans la grille ; préserver les répartitions réglementaires de la spécialité.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Mathématiques',1.5,'45 h annuelles en seconde, moyenne sur 30 semaines. Les groupements de mathématiques et de physique-chimie dépendent de la spécialité.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Langue vivante A',2,'60 h annuelles en seconde, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Physique-chimie ou langue vivante B',1.5,'45 h annuelles en seconde ; le choix dépend du référentiel de spécialité. Ne pas cumuler les deux par défaut.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Arts appliqués et culture artistique',1,'30 h annuelles en seconde, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Éducation physique et sportive',2.5,'75 h annuelles en seconde, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Enseignements professionnels de la spécialité',15,'450 h annuelles en seconde, moyenne sur 30 semaines. Contenus, plateaux techniques, co-intervention et périodes en entreprise dépendent du diplôme.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Consolidation, accompagnement personnalisé et accompagnement au choix d’orientation',3,'90 h annuelles en seconde, moyenne sur 30 semaines. Répartition à adapter au diagnostic des élèves et à leur projet.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel']
+   ['Enseignement professionnel',...annual(360,'Volume annuel de l’enseignement professionnel propre au diplôme. Les contenus, plateaux techniques, projets et répartition par discipline dépendent du référentiel de spécialité.',bacReferenceOld)],
+   ['Co-intervention enseignements professionnels et français',...annual(15,'Volume annuel de co-intervention entre le professeur professionnel et le professeur de français.',bacReferenceOld)],
+   ['Co-intervention enseignements professionnels et mathématiques-sciences',...annual(15,'Volume annuel de co-intervention entre le professeur professionnel et le professeur de mathématiques-sciences.',bacReferenceOld)],
+   ['Prévention-santé-environnement',...annual(30,'Volume annuel réglementaire.',bacReferenceOld)],
+   ['Économie-gestion ou économie-droit',...annual(30,'Volume annuel selon la spécialité préparée.',bacReferenceOld)],
+   ['Français, histoire-géographie et enseignement moral et civique',...annual(120,'Enseignement général regroupé dans la grille annuelle ; l’établissement organise sa ventilation entre disciplines.',bacReferenceOld)],
+   ['Mathématiques',...annual(60,'Volume annuel ; les groupes à effectifs réduits en seconde et première s’appuient sur les besoins des élèves.',bacReferenceOld)],
+   ['Langue vivante A',...annual(60,'Volume annuel réglementaire.',bacReferenceOld)],
+   ['Physique-chimie ou langue vivante B',...annual(45,'Choix défini par le référentiel de spécialité : ne pas cumuler les deux enseignements par défaut.',bacReferenceOld)],
+   ['Arts appliqués et culture artistique',...annual(30,'Volume annuel réglementaire.',bacReferenceOld)],
+   ['Éducation physique et sportive',...annual(75,'Volume annuel réglementaire.',bacReferenceOld)],
+   ['Soutien au parcours',...annual(30,'Volume annuel à adapter aux besoins des élèves et à leur projet.',bacReferenceOld)],
+   ['Périodes de formation en milieu professionnel (PFMP)',null,'4 à 6 semaines sur l’année de seconde selon la spécialité ; périodes hors cours hebdomadaires, à placer dans le calendrier annuel.','not_allocated',bacReferenceOld]
   ];
   const bacFirst=[
-   ['Français, histoire-géographie et EMC',2.8,'84 h annuelles en première, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Mathématiques',1.87,'56 h annuelles en première, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Langue vivante A',1.87,'56 h annuelles en première, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Physique-chimie ou langue vivante B',1.4,'42 h annuelles en première ; option déterminée par le référentiel de spécialité.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Arts appliqués et culture artistique',0.93,'28 h annuelles en première, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Éducation physique et sportive',2.33,'70 h annuelles en première, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Enseignements professionnels de la spécialité',14,'420 h annuelles en première, moyenne sur 30 semaines. Contenus liés au diplôme.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Consolidation, accompagnement personnalisé et accompagnement au choix d’orientation',2.8,'84 h annuelles en première, moyenne sur 30 semaines. Répartition selon le parcours et les besoins des élèves.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel']
+   ['Enseignement professionnel',...annual(294,'Volume annuel de l’enseignement professionnel propre au diplôme. Les contenus et la répartition par discipline dépendent du référentiel de spécialité.',bacReferenceOld)],
+   ['Co-intervention enseignements professionnels et français',...annual(14,'Volume annuel de co-intervention entre le professeur professionnel et le professeur de français.',bacReferenceOld)],
+   ['Co-intervention enseignements professionnels et mathématiques-sciences',...annual(14,'Volume annuel de co-intervention entre le professeur professionnel et le professeur de mathématiques-sciences.',bacReferenceOld)],
+   ['Réalisation d’un projet',...annual(42,'Volume annuel consacré au projet de première professionnelle.',bacReferenceOld)],
+   ['Prévention-santé-environnement',...annual(28,'Volume annuel réglementaire.',bacReferenceOld)],
+   ['Économie-gestion ou économie-droit',...annual(28,'Volume annuel selon la spécialité préparée.',bacReferenceOld)],
+   ['Français, histoire-géographie et enseignement moral et civique',...annual(98,'Enseignement général regroupé dans la grille annuelle ; l’établissement organise sa ventilation entre disciplines.',bacReferenceOld)],
+   ['Mathématiques',...annual(56,'Volume annuel ; les groupes à effectifs réduits en seconde et première s’appuient sur les besoins des élèves.',bacReferenceOld)],
+   ['Langue vivante A',...annual(56,'Volume annuel réglementaire.',bacReferenceOld)],
+   ['Physique-chimie ou langue vivante B',...annual(42,'Choix défini par le référentiel de spécialité : ne pas cumuler les deux enseignements par défaut.',bacReferenceOld)],
+   ['Arts appliqués et culture artistique',...annual(28,'Volume annuel réglementaire.',bacReferenceOld)],
+   ['Éducation physique et sportive',...annual(70,'Volume annuel réglementaire.',bacReferenceOld)],
+   ['Soutien au parcours',...annual(28,'Volume annuel à adapter aux besoins des élèves et à leur projet.',bacReferenceOld)],
+   ['Périodes de formation en milieu professionnel (PFMP)',null,'6 à 8 semaines sur l’année de première selon la spécialité ; périodes hors cours hebdomadaires, à placer dans le calendrier annuel.','not_allocated',bacReferenceOld]
   ];
   const bacTerminal=[
-   ['Français, histoire-géographie et EMC',2.6,'78 h annuelles en terminale, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Mathématiques',1.3,'39 h annuelles en terminale, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Langue vivante A',1.73,'52 h annuelles en terminale, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Physique-chimie ou langue vivante B',1.3,'39 h annuelles en terminale ; choix défini par le référentiel de spécialité.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Arts appliqués et culture artistique',0.87,'26 h annuelles en terminale, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Éducation physique et sportive',2.17,'65 h annuelles en terminale, moyenne sur 30 semaines.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Enseignements professionnels de la spécialité',13,'390 h annuelles en terminale, moyenne sur 30 semaines. Contenus liés au diplôme et au parcours choisi.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel'],
-   ['Accompagnement personnalisé et préparation du parcours de fin de terminale',3.03,'91 h annuelles en terminale, moyenne sur 30 semaines. À répartir selon le parcours vers l’emploi ou la poursuite d’études et les besoins des élèves.','annual_to_weekly','Arrêté du 21 novembre 2018 modifié ; grille élève Bac professionnel']
+   ['Enseignement professionnel',...annual(273,'Volume annuel de l’enseignement professionnel propre au diplôme. Les contenus, plateaux techniques et séquences dépendent du référentiel de spécialité.',bacReferenceTerminal)],
+   ['Réalisation d’un projet',...annual(26,'Volume annuel consacré au projet de terminale professionnelle.',bacReferenceTerminal)],
+   ['Prévention-santé-environnement',...annual(39,'Volume annuel réglementaire.',bacReferenceTerminal)],
+   ['Économie-gestion ou économie-droit',...annual(39,'Volume annuel selon la spécialité préparée.',bacReferenceTerminal)],
+   ['Français, histoire-géographie et enseignement moral et civique',...annual(117,'Enseignement général regroupé dans la grille annuelle ; l’établissement organise sa ventilation entre disciplines.',bacReferenceTerminal)],
+   ['Mathématiques',...annual(65,'Volume annuel réglementaire.',bacReferenceTerminal)],
+   ['Langue vivante A',...annual(65,'Volume annuel réglementaire.',bacReferenceTerminal)],
+   ['Physique-chimie ou langue vivante B',...annual(39,'Choix défini par le référentiel de spécialité : ne pas cumuler les deux enseignements par défaut.',bacReferenceTerminal)],
+   ['Arts appliqués et culture artistique',...annual(26,'Volume annuel réglementaire.',bacReferenceTerminal)],
+   ['Éducation physique et sportive',...annual(78,'Volume annuel réglementaire.',bacReferenceTerminal)],
+   ['Soutien au parcours',...annual(39,'Volume annuel accompagnant le parcours personnalisé vers l’insertion professionnelle ou la poursuite d’études.',bacReferenceTerminal)],
+   ['Périodes de formation en milieu professionnel (PFMP)',null,'6 semaines sur l’année de terminale selon la spécialité ; périodes hors cours hebdomadaires, à placer dans le calendrier annuel.','not_allocated',bacReferenceTerminal],
+   ['Deux semaines dédiées au parcours personnalisé de fin de terminale',null,'Deux semaines consacrées soit à la préparation de l’insertion professionnelle avec PFMP, soit à la préparation d’une poursuite d’études. Leur organisation, répartition et planification relèvent de l’autonomie de l’établissement.','not_allocated',bacReferenceTerminal]
   ];
   addRows('Lycée professionnel',['Seconde professionnelle'],bacSecond);
   addRows('Lycée professionnel',['Première professionnelle'],bacFirst);
@@ -1479,7 +1498,7 @@ function establishmentPlanRowMarkup(kind,item={},components=[]){
    input('Noms des classes (facultatif)','classNames','Ex. 6A, 6B, 6C');
  }else if(kind==='subject'){
   title='Matière et volume horaire';
-  const basisLabels={weekly:'horaire hebdomadaire',cycle_average:'moyenne hebdomadaire du cycle',annual_to_weekly:'moyenne hebdomadaire calculée depuis un volume annuel',not_allocated:'aucun quota horaire officiel par domaine',global_cycle:'volume global du cycle',specialty_choice:'horaire de spécialité à confirmer selon les choix'};
+  const basisLabels={weekly:'horaire hebdomadaire',cycle_average:'moyenne hebdomadaire du cycle',annual_to_weekly:'moyenne hebdomadaire calculée depuis un volume annuel',annual_volume:'volume annuel réglementaire (hors équivalent hebdomadaire)',not_allocated:'aucun quota horaire hebdomadaire autonome',global_cycle:'volume global du cycle',specialty_choice:'horaire de spécialité à confirmer selon les choix'};
   fields=select+
    input('Niveau *','level','Ex. 6e, 2nde générale')+
    input('Matière / domaine *','subject','Ex. Français, lecture, SES')+
@@ -1598,7 +1617,7 @@ function validateEstablishmentBrief(brief){
  }
  for(const row of brief.subjectPlans){
   if(!row.component||!row.level||!row.subject)return 'Complète chaque ligne de matière : composante, niveau et matière.';
-  if(row.hoursPerWeek===null){if(!(row.source==='national'&&row.hoursBasis==='not_allocated'&&row.details))return 'Indique les heures par semaine, ou conserve la précision détaillée du référentiel national lorsqu’aucun horaire par matière n’est fixé.';}
+  if(row.hoursPerWeek===null){if(!(row.source==='national'&&['not_allocated','annual_volume'].includes(row.hoursBasis)&&row.details))return 'Indique les heures par semaine, ou conserve le volume annuel / la précision détaillée du référentiel national lorsque le texte ne fixe pas un horaire hebdomadaire.';}
   else if(!Number.isFinite(row.hoursPerWeek)||row.hoursPerWeek<=0||row.hoursPerWeek>40)return 'Les heures par semaine doivent être supérieures à 0 et ne pas dépasser 40.';
  }
  for(const row of brief.teacherPlans){
@@ -1642,7 +1661,7 @@ function collectEstablishmentBrief(form){
  const techSeries=[...form.querySelectorAll('input[name="techSeries"]:checked')].map(x=>String(x.value||'').trim()).filter(Boolean);
  const generalSpecialties=[...form.querySelectorAll('input[name="generalSpecialties"]:checked')].map(x=>String(x.value||'').trim()).filter(Boolean);
  const classPlanStructured=classStructures.map(x=>[x.component,x.level,x.classCount+' classe(s)',x.studentsPerClass+' élèves/classe',x.classNames].filter(Boolean).join(' | ')).join('\n');
- const subjectPlanStructured=subjectPlans.map(x=>[x.component,x.level,x.subject,x.hoursPerWeek===null?'horaire non ventilé':x.hoursPerWeek+' h/semaine',x.group,x.details,x.source,x.hoursBasis,x.reference].filter(Boolean).join(' | ')).join('\n');
+ const subjectPlanStructured=subjectPlans.map(x=>[x.component,x.level,x.subject,x.hoursPerWeek===null?(x.hoursBasis==='annual_volume'?'volume annuel précisé dans le détail':x.hoursBasis==='not_allocated'?'aucun quota horaire hebdomadaire autonome':'horaire non ventilé'):x.hoursPerWeek+' h/semaine',x.group,x.details,x.source,x.hoursBasis,x.reference].filter(Boolean).join(' | ')).join('\n');
  const teacherPlanStructured=teacherPlans.map(x=>[x.pseudonym,x.component,x.subjects,x.classes,x.hoursPerWeek===null?'':x.hoursPerWeek+' h/semaine'].filter(Boolean).join(' | ')).join('\n');
  const schoolDaysStructured=componentSchedules.map(x=>x.component+' : '+x.days.join(', ')).join('\n');
  const schoolHoursStructured=componentSchedules.map(x=>x.component+' : '+x.start+'–'+x.end).join('\n');
@@ -1720,8 +1739,8 @@ function establishmentBriefPrompt(brief){
   'PROFILS ET COMPTES PROFESSEURS : les profils enseignants pseudonymisés sont toujours décrits dans teachers et affectés aux classes, aux responsabilités de professeur principal et aux cours de schedule. createTeacherAccounts='+String(brief.createTeacherAccounts)+'. Si true, Ma Classe crée aussi un compte de connexion pour chaque profil et génère localement ses identifiants et mots de passe provisoires. Si false, les profils et toutes leurs affectations pédagogiques restent bien enregistrés, mais aucun compte utilisateur, identifiant de connexion ni mot de passe n’est créé ; omets alors la propriété username de chaque professeur. La Direction pourra ouvrir ultérieurement un compte depuis la fiche du professeur.',
   'ÉLÈVES : createStudentProfiles='+String(brief.createStudents)+'. Si false, retourne createStudentProfiles:false et students:[] tout en conservant expectedStudentCount pour chaque classe afin que les capacités des salles restent contrôlables. Si true, retourne createStudentProfiles:true et génère les pseudonymes et les fiches correspondant exactement aux effectifs annoncés.',
   'RÉFÉRENTIEL PÉDAGOGIQUE : régime choisi='+(brief.curriculumMode||'national')+' ; séries technologiques proposées='+(brief.techSeries||[]).join(', ')+' ; spécialités générales proposées='+(brief.generalSpecialties||[]).join(', ')+'. Les lignes source=national proviennent des programmes et grilles horaires officiels français applicables à la rentrée 2026-2027. Si l’établissement est hors contrat ou mixte, présente-les comme base de référence à confirmer et respecte les adaptations locales explicitement demandées.',
-  'PRÉCISION DES HORAIRES : conserve la distinction hoursBasis. weekly/cycle_average correspond à un horaire hebdomadaire ou à une moyenne de cycle ; annual_to_weekly est une moyenne calculée depuis un volume annuel et doit rester identifiée comme telle ; not_allocated signifie que le texte officiel ne fixe pas de quota par matière/domaine. En maternelle, le total est 24 h hebdomadaires pour l’ensemble du cycle, sans ventilation horaire réglementaire par domaine : garde les contenus détaillés, ne crée aucune répartition fictive et ne construis pas un emploi du temps disciplinaire détaillé sans arbitrage. global_cycle indique un volume global et non une matière à planifier.',
-  'MATIÈRES STRUCTURÉES : subjectPlans contient une ligne par composante, niveau, matière ou domaine, horaire, groupe, détail des sous-domaines et repère de statut. Conserve details, hoursBasis et reference dans subjectRequirements. Un horaire null avec hoursBasis=not_allocated est volontaire : ne le transforme pas en zéro ni en horaire inventé. N’éclate pas artificiellement une matière nationale en plusieurs horaires autonomes ; garde les sous-domaines dans details. Les anciennes notes subjectPlan sont complémentaires. Ne fusionne pas deux matières de même nom si les volumes ou les programmes diffèrent.',
+  'PRÉCISION DES HORAIRES : conserve la distinction hoursBasis. weekly/cycle_average correspond à un horaire hebdomadaire ou à une moyenne de cycle ; annual_volume conserve un volume annuel réglementaire exact et ne doit jamais être converti en horaire hebdomadaire inventé ; annual_to_weekly est une moyenne indicative calculée depuis un volume annuel et doit rester identifiée comme telle ; not_allocated signifie que le texte officiel ne fixe pas de quota hebdomadaire autonome par matière/domaine. En maternelle, le total est 24 h hebdomadaires pour l’ensemble du cycle, sans ventilation horaire réglementaire par domaine : garde les contenus détaillés, ne crée aucune répartition fictive et ne construis pas un emploi du temps disciplinaire détaillé sans arbitrage. global_cycle indique un volume global et non une matière à planifier.',
+  'MATIÈRES STRUCTURÉES : subjectPlans contient une ligne par composante, niveau, matière ou domaine, horaire, groupe, détail des sous-domaines et repère de statut. Conserve details, hoursBasis et reference dans subjectRequirements. Un horaire null avec hoursBasis=not_allocated ou annual_volume est volontaire : ne le transforme pas en zéro ni en horaire inventé. Pour annual_volume, conserve le nombre d’heures annuelles exact dans details ; ne calcule aucun volume hebdomadaire. En bac professionnel, la répartition hebdomadaire dépend des semaines de cours, des PFMP, des périodes de projet et du calendrier réel de la classe. Si createSchedule=true, demande les semaines effectivement disponibles et les modalités d’alternance avant de distribuer les volumes annuels ; ne crée pas une répétition hebdomadaire fictive. N’éclate pas artificiellement une matière nationale en plusieurs horaires autonomes ; garde les sous-domaines dans details. Les anciennes notes subjectPlan sont complémentaires. Ne fusionne pas deux matières de même nom si les volumes ou les programmes diffèrent.',
   'CHOIX ET GROUPES DE SPÉCIALITÉ : generalSpecialties et techSeries décrivent les formations réellement proposées par le lycée, pas les choix de tous les élèves. En voie générale, chaque élève suit trois spécialités en première puis en conserve deux en terminale ; ne programme jamais toutes les spécialités pour chaque classe. Demande les combinaisons choisies et crée des groupes de spécialité distincts, ou demande une confirmation avant de générer un emploi du temps détaillé. La ligne de mathématiques spécifiques de première ne concerne que les élèves sans spécialité mathématiques. En voie technologique, la série choisie détermine les matières ; dans certaines séries, le choix d’enseignement spécifique de terminale doit être précisé. Les lignes hoursBasis=specialty_choice sont des options/choix conditionnels et ne doivent pas être exigées comme cours suivis par toute la classe.',
   'MATIÈRES COMPLÉMENTAIRES DEMANDÉES : '+(brief.extraSubjects||'Aucune matière complémentaire demandée.')+'. Ajoute les options, langues, enseignements locaux ou matières précisées ici dans la structure de classe et les propositions d’emploi du temps, en les distinguant clairement des enseignements nationaux obligatoires. Tu peux aussi proposer les matières pertinentes manquantes, mais marque-les comme optionnelles ou propres à l’établissement et demande confirmation avant de les traiter comme obligatoires.',
   'CALENDRIERS PAR COMPOSANTE : componentSchedules décrit les jours autorisés, les horaires de début/fin, les pauses et la récréation pour chaque composante. Respecte chaque calendrier séparément ; ne suppose pas que toutes les composantes ont les mêmes horaires. Si createSchedule=true et qu’un calendrier ou des matières manquent, pose les questions réellement bloquantes au lieu d’inventer des créneaux. Si createSchedule=false, retourne schedule:[] et ne crée aucun créneau.',
