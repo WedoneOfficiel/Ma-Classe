@@ -326,12 +326,38 @@ def _username_base(teacher):
     return (base or "professeur")[:32]
 
 
+class _DiagnosticList(list):
+    """Deduplicate visible messages while counting every detected occurrence."""
+
+    def __init__(self, max_items=20000):
+        super().__init__()
+        self.max_items = max_items
+        self.total = 0
+        self.omitted = 0
+        self._seen = set()
+
+    def append(self, item):
+        self.total += 1
+        if item in self._seen:
+            return
+        self._seen.add(item)
+        if len(self) < self.max_items:
+            super().append(item)
+        else:
+            self.omitted += 1
+
+
 def validate_bundle(bundle, existing_data=None):
     """Validate and normalize an imported establishment bundle; never mutates input."""
-    errors, warnings = [], []
+    errors, warnings = _DiagnosticList(), []
     existing_data = existing_data if isinstance(existing_data, dict) else {}
     if not isinstance(bundle, dict):
-        return {"errors": ["Le fichier doit contenir un objet JSON."], "warnings": [], "summary": {}, "quality": {}}
+        return {
+            "errors": ["Le fichier doit contenir un objet JSON."],
+            "totalErrors": 1, "omittedErrors": 0,
+            "warnings": [], "summary": {},
+            "quality": {"status": "not_calculable"},
+        }
     _check_fields(bundle, {"format", "version", "createTeacherAccounts", "createStudentProfiles", "establishment", "classes", "teachers", "students", "rooms", "schedule"}, "Racine", errors)
     for required in ("format", "version", "establishment", "classes", "teachers", "students", "rooms", "schedule"):
         if required not in bundle:
@@ -497,22 +523,40 @@ def validate_bundle(bundle, existing_data=None):
             "username": username, "unavailable": clean_unavailable,
         }
 
-    existing_classes = {
-        str(x.get("name", "")).strip().casefold()
-        for x in existing_data.get("classes", []) if isinstance(x, dict)
-    }
+    existing_classes_by_name = defaultdict(list)
+    for existing in existing_data.get("classes", []):
+        if isinstance(existing, dict) and existing.get("name"):
+            existing_classes_by_name[str(existing["name"]).strip().casefold()].append(existing)
     settings = existing_data.get("settings", {})
     if not isinstance(settings, dict):
         settings = {}
-    existing_rooms = {
-        str(x.get("name", "")).strip().casefold()
-        for x in settings.get("rooms", []) if isinstance(x, dict)
-    }
+    existing_rooms_by_name = defaultdict(list)
+    for existing in settings.get("rooms", []):
+        if isinstance(existing, dict) and existing.get("name"):
+            existing_rooms_by_name[str(existing["name"]).strip().casefold()].append(existing)
+
     incoming_class_names = set()
     for key, record in classes.items():
         normalized_name = record["name"].casefold()
-        if normalized_name in existing_classes:
-            errors.append(f"La classe {record['name']!r} existe déjà dans Ma Classe.")
+        matches = existing_classes_by_name.get(normalized_name, [])
+        if len(matches) == 1:
+            existing_id = matches[0].get("id")
+            if existing_id in (None, ""):
+                errors.append(f"La classe {record['name']!r} existe déjà, mais son identifiant local est absent : rapprochement impossible.")
+            else:
+                record["existingId"] = existing_id
+                warnings.append(
+                    f"La classe {record['name']!r} sera réutilisée. Ses données locales seront conservées."
+                )
+                local_principal = matches[0].get("principalTeacherId")
+                if local_principal and record["principalTeacher"]:
+                    warnings.append(
+                        f"La classe {record['name']!r} possède déjà un professeur principal ; cette affectation locale sera conservée."
+                    )
+        elif len(matches) > 1:
+            errors.append(
+                f"La classe {record['name']!r} correspond à plusieurs fiches locales : rapprochement ambigu."
+            )
         if normalized_name in incoming_class_names:
             errors.append(f"Le nom de classe {record['name']!r} est utilisé plusieurs fois dans le dossier.")
         incoming_class_names.add(normalized_name)
@@ -533,7 +577,7 @@ def validate_bundle(bundle, existing_data=None):
     requested_usernames = set()
     for key, record in teachers.items():
         username = record["username"]
-        if create_teacher_accounts and username:
+        if create_teacher_accounts and record["classes"] and username:
             if username in existing_usernames or username in requested_usernames:
                 errors.append(f"Identifiant professeur {username!r} déjà utilisé.")
             requested_usernames.add(username)
@@ -570,14 +614,34 @@ def validate_bundle(bundle, existing_data=None):
                 errors.append(f"Salle {key} : une indisponibilité doit finir après son début.")
             clean_unavailable.append({"day": day, "startMinutes": start, "endMinutes": end})
         normalized_name = name.casefold()
-        if normalized_name in existing_rooms:
-            errors.append(f"La salle {name!r} existe déjà dans Ma Classe.")
+        matches = existing_rooms_by_name.get(normalized_name, [])
+        existing_id = None
+        if len(matches) == 1:
+            existing_id = matches[0].get("id")
+            if existing_id in (None, ""):
+                errors.append(f"La salle {name!r} existe déjà, mais son identifiant local est absent : rapprochement impossible.")
+                existing_id = None
+            else:
+                local_room = matches[0]
+                warnings.append(
+                    f"La salle {name!r} sera réutilisée. Ses caractéristiques et indisponibilités locales seront conservées."
+                )
+                # Valider les créneaux avec les caractéristiques réellement stockées.
+                local_capacity = local_room.get("capacity")
+                if isinstance(local_capacity, int) and not isinstance(local_capacity, bool):
+                    capacity = local_capacity
+                local_equipment = local_room.get("equipment")
+                if isinstance(local_equipment, list):
+                    equipment = [str(item) for item in local_equipment]
+        elif len(matches) > 1:
+            errors.append(f"La salle {name!r} correspond à plusieurs fiches locales : rapprochement ambigu.")
         if normalized_name in incoming_room_names:
             errors.append(f"Le nom de salle {name!r} est utilisé plusieurs fois dans le dossier.")
         incoming_room_names.add(normalized_name)
         rooms[key] = {
             "key": key, "name": name, "type": kind, "capacity": capacity,
             "equipment": equipment, "unavailable": clean_unavailable,
+            "existingId": existing_id,
         }
 
     for key, raw in student_records.items():
@@ -602,8 +666,8 @@ def validate_bundle(bundle, existing_data=None):
                 errors.append(f"Élève {key} : niveau {level!r} absent de la classe {class_record['name']!r}.")
             valid_groups = set(class_record["groups"])
             if len(class_record["levels"]) > 1:
-                if not level:
-                    errors.append(f"Élève {key} : le niveau doit être indiqué pour la classe multi-niveaux {class_record['name']!r}.")
+                # La ventilation peut rester inconnue à l'import initial :
+                # un niveau vide est conservé vide, jamais inventé.
                 valid_groups.update(f"{class_record['name']}/{level_name}" for level_name in class_record["levels"])
             if group and group not in valid_groups:
                 errors.append(f"Élève {key} : groupe {group!r} non défini pour {class_record['name']!r}.")
@@ -724,6 +788,15 @@ def validate_bundle(bundle, existing_data=None):
         if class_record["principalTeacher"] and class_record["principalTeacher"] not in assigned:
             errors.append(f"Le professeur principal de {class_record['name']!r} doit être affecté à cette classe.")
 
+    # Une classe peut déclarer son professeur sans que le profil professeur
+    # répète la classe : réconcilier les deux sens avant la création des comptes.
+    for teacher_key, teacher_record in teachers.items():
+        assigned_classes = {
+            class_key for class_key, class_record in classes.items()
+            if teacher_key in class_record["teachers"]
+        }
+        teacher_record["classes"] = sorted(set(teacher_record["classes"]) | assigned_classes)
+
     # Une affectation à une matière doit aussi être cohérente avec l'affectation de classe.
     for lesson in schedule.values():
         for class_key in lesson["classes"]:
@@ -820,48 +893,49 @@ def validate_bundle(bundle, existing_data=None):
             if len(errors) >= 200:
                 break
 
-    for class_key, class_record in classes.items():
-        all_groups = set(class_record["groups"])
-        if len(class_record["levels"]) > 1:
-            all_groups.update(f"{class_record['name']}/{level}" for level in class_record["levels"])
-        all_groups.update(
-            student["group"] for student in students.values()
-            if student["class"] == class_key and student["group"]
-        )
-        for requirement in class_record["subjectRequirements"]:
-            # Un domaine sans quota horaire autonome (maternelle) ou un volume
-            # global de cycle ne doit pas être comparé à un cours disciplinaire
-            # individuel : seule la répartition réellement décidée est planifiée.
-            if requirement.get("hoursPerWeek") is None or requirement.get("hoursBasis") in ("not_allocated", "annual_volume", "global_cycle", "specialty_choice"):
-                continue
-            requested_group = requirement["group"]
-            if requested_group and requested_group not in all_groups:
-                errors.append(
-                    f"Classe {class_record['name']!r} : le groupe {requested_group!r} "
-                    "de la répartition horaire n'existe pas."
-                )
-                continue
-            cohorts = [requested_group] if requested_group else (sorted(all_groups) if all_groups else [""])
-            for cohort in cohorts:
-                supplied = 0.0
-                for lesson in lessons_by_class.get(class_key, ()):
-                    if lesson["subject"].casefold() != requirement["subject"].casefold():
-                        continue
-                    if lesson["group"] and lesson["group"] != cohort:
-                        continue
-                    if lesson["recurrence"] == "once":
-                        continue
-                    supplied += (
-                        (lesson["endMinutes"] - lesson["startMinutes"])
-                        / 60.0
-                        / _period_weeks(lesson)
-                    )
-                if abs(supplied - requirement["hoursPerWeek"]) > 0.01:
-                    cohort_label = f" ({cohort})" if cohort else ""
+    # Les volumes sont contrôlés uniquement lorsqu'un planning est effectivement
+    # fourni. Un import de structure avec schedule=[] conserve le référentiel
+    # horaire sans fabriquer 0 h ni générer des erreurs bloquantes.
+    if schedule:
+        for class_key, class_record in classes.items():
+            all_groups = set(class_record["groups"])
+            if len(class_record["levels"]) > 1:
+                all_groups.update(f"{class_record['name']}/{level}" for level in class_record["levels"])
+            all_groups.update(
+                student["group"] for student in students.values()
+                if student["class"] == class_key and student["group"]
+            )
+            for requirement in class_record["subjectRequirements"]:
+                if requirement.get("hoursPerWeek") is None or requirement.get("hoursBasis") in ("not_allocated", "annual_volume", "global_cycle", "specialty_choice"):
+                    continue
+                requested_group = requirement["group"]
+                if requested_group and requested_group not in all_groups:
                     errors.append(
-                        f"Classe {class_record['name']!r}{cohort_label} : {requirement['subject']} prévoit "
-                        f"{requirement['hoursPerWeek']:g} h/semaine mais le planning en fournit {supplied:g}."
+                        f"Classe {class_record['name']!r} : le groupe {requested_group!r} "
+                        "de la répartition horaire n'existe pas."
                     )
+                    continue
+                cohorts = [requested_group] if requested_group else (sorted(all_groups) if all_groups else [""])
+                for cohort in cohorts:
+                    supplied = 0.0
+                    for lesson in lessons_by_class.get(class_key, ()):
+                        if lesson["subject"].casefold() != requirement["subject"].casefold():
+                            continue
+                        if lesson["group"] and lesson["group"] != cohort:
+                            continue
+                        if lesson["recurrence"] == "once":
+                            continue
+                        supplied += (
+                            (lesson["endMinutes"] - lesson["startMinutes"])
+                            / 60.0
+                            / _period_weeks(lesson)
+                        )
+                    if abs(supplied - requirement["hoursPerWeek"]) > 0.01:
+                        cohort_label = f" ({cohort})" if cohort else ""
+                        errors.append(
+                            f"Classe {class_record['name']!r}{cohort_label} : {requirement['subject']} prévoit "
+                            f"{requirement['hoursPerWeek']:g} h/semaine mais le planning en fournit {supplied:g}."
+                        )
 
     if not classes:
         errors.append("Le dossier doit contenir au moins une classe.")
@@ -869,62 +943,101 @@ def validate_bundle(bundle, existing_data=None):
         warnings.append("Aucune fiche élève ne sera créée.")
     if not teachers:
         warnings.append("Aucun profil professeur ni compte de connexion ne sera créé.")
+    unassigned_teachers = [teacher for teacher in teachers.values() if not teacher["classes"]]
+    if create_teacher_accounts and unassigned_teachers:
+        warnings.append(
+            f"{len(unassigned_teachers)} profil(s) professeur sans classe affectée seront conservés sans compte de connexion."
+        )
     if not schedule:
         warnings.append("Aucun créneau d'emploi du temps ne sera créé.")
+        planned_requirements = sum(
+            1 for classroom in classes.values()
+            for requirement in classroom["subjectRequirements"]
+            if requirement.get("hoursPerWeek") is not None
+            and requirement.get("hoursBasis") not in ("not_allocated", "annual_volume", "global_cycle", "specialty_choice")
+        )
+        if planned_requirements:
+            warnings.append(
+                f"Planning en attente : {planned_requirements} besoin(s) horaire(s) sont conservés et seront contrôlés lorsque l'emploi du temps sera fourni."
+            )
+    else:
+        planned_requirements = 0
 
-    # Contrôle de densité calculé par cohorte (classe/groupe), afin que deux
-    # cours parallèles de groupes distincts ne créent pas de faux trous.
-    gap_days = 0
-    gap_minutes = 0
-    for class_key, class_record in classes.items():
-        cohorts = set(class_record["groups"])
-        if len(class_record["levels"]) > 1:
-            cohorts.update(f"{class_record['name']}/{level}" for level in class_record["levels"])
-        cohorts.update(student["group"] for student in students.values() if student["class"] == class_key and student["group"])
-        if not cohorts:
-            cohorts.add("")
-        for day in range(5):
-            for cohort in cohorts:
-                daily = [
-                    lesson for lesson in class_day_lessons.get((class_key, day), ())
-                    if not lesson["group"] or lesson["group"] == cohort
-                ]
+    if schedule:
+        # Contrôle de densité calculé par cohorte (classe/groupe), afin que deux
+        # cours parallèles de groupes distincts ne créent pas de faux trous.
+        gap_days = 0
+        gap_minutes = 0
+        for class_key, class_record in classes.items():
+            cohorts = set(class_record["groups"])
+            if len(class_record["levels"]) > 1:
+                cohorts.update(f"{class_record['name']}/{level}" for level in class_record["levels"])
+            cohorts.update(student["group"] for student in students.values() if student["class"] == class_key and student["group"])
+            if not cohorts:
+                cohorts.add("")
+            for day in range(5):
+                for cohort in cohorts:
+                    daily = [
+                        lesson for lesson in class_day_lessons.get((class_key, day), ())
+                        if not lesson["group"] or lesson["group"] == cohort
+                    ]
+                    if not daily:
+                        continue
+                    ordered = sorted(daily, key=lambda x: x["startMinutes"])
+                    gaps = sum(max(0, ordered[i + 1]["startMinutes"] - ordered[i]["endMinutes"]) for i in range(len(ordered) - 1))
+                    if gaps:
+                        gap_days += 1
+                        gap_minutes += gaps
+                        if gaps > 90:
+                            warnings.append(f"L'emploi du temps de {class_record['name']} ({cohort or 'classe entière'}) contient plus de 1 h 30 de trous sur une journée.")
+
+        teacher_gap_days = 0
+        teacher_gap_minutes = 0
+        for teacher_key, teacher_record in teachers.items():
+            for day in range(5):
+                daily = teacher_day_lessons.get((teacher_key, day), [])
                 if not daily:
                     continue
                 ordered = sorted(daily, key=lambda x: x["startMinutes"])
                 gaps = sum(max(0, ordered[i + 1]["startMinutes"] - ordered[i]["endMinutes"]) for i in range(len(ordered) - 1))
                 if gaps:
-                    gap_days += 1
-                    gap_minutes += gaps
-                    if gaps > 90:
-                        warnings.append(f"L'emploi du temps de {class_record['name']} ({cohort or 'classe entière'}) contient plus de 1 h 30 de trous sur une journée.")
-
-    teacher_gap_days = 0
-    teacher_gap_minutes = 0
-    for teacher_key, teacher_record in teachers.items():
-        for day in range(5):
-            daily = teacher_day_lessons.get((teacher_key, day), [])
-            if not daily:
-                continue
-            ordered = sorted(daily, key=lambda x: x["startMinutes"])
-            gaps = sum(max(0, ordered[i + 1]["startMinutes"] - ordered[i]["endMinutes"]) for i in range(len(ordered) - 1))
-            if gaps:
-                teacher_gap_days += 1
-                teacher_gap_minutes += gaps
-                if gaps > 120:
-                    warnings.append(f"L'emploi du temps de {teacher_record['first']} {teacher_record['last']} contient plus de 2 h de trous sur une journée.")
-    quality = {"classDaysWithGaps": gap_days, "weeklyGapHours": round(gap_minutes / 60, 2), "teacherDaysWithGaps": teacher_gap_days, "teacherWeeklyGapHours": round(teacher_gap_minutes / 60, 2)}
-    if errors:
-        # Keep diagnostics bounded for the UI and avoid an enormous server response.
-        errors = list(dict.fromkeys(errors))[:200]
+                    teacher_gap_days += 1
+                    teacher_gap_minutes += gaps
+                    if gaps > 120:
+                        warnings.append(f"L'emploi du temps de {teacher_record['first']} {teacher_record['last']} contient plus de 2 h de trous sur une journée.")
+        quality = {
+            "status": "calculated",
+            "classDaysWithGaps": gap_days,
+            "weeklyGapHours": round(gap_minutes / 60, 2),
+            "teacherDaysWithGaps": teacher_gap_days,
+            "teacherWeeklyGapHours": round(teacher_gap_minutes / 60, 2),
+        }
+    else:
+        quality = {
+            "status": "not_calculable",
+            "classDaysWithGaps": None,
+            "weeklyGapHours": None,
+            "teacherDaysWithGaps": None,
+            "teacherWeeklyGapHours": None,
+        }
     warnings = list(dict.fromkeys(warnings))[:100]
     return {
-        "errors": errors,
+        "errors": list(errors),
+        "totalErrors": errors.total,
+        "omittedErrors": errors.omitted,
         "warnings": warnings,
         "summary": {
             "establishment": establishment_name,
-            "classes": len(classes), "students": len(students) if create_student_profiles else 0,
-            "teachers": len(teachers), "teacherAccounts": len(teachers) if create_teacher_accounts else 0, "rooms": len(rooms),
+            "classes": len(classes),
+            "classesCreated": sum(1 for item in classes.values() if not item.get("existingId")),
+            "classesReused": sum(1 for item in classes.values() if item.get("existingId")),
+            "students": len(students) if create_student_profiles else 0,
+            "teachers": len(teachers),
+            "teacherAccounts": sum(1 for item in teachers.values() if create_teacher_accounts and item["classes"]),
+            "unassignedTeachers": sum(1 for item in teachers.values() if not item["classes"]),
+            "rooms": len(rooms),
+            "roomsCreated": sum(1 for item in rooms.values() if not item.get("existingId")),
+            "roomsReused": sum(1 for item in rooms.values() if item.get("existingId")),
             "scheduleSlots": len(schedule),
         },
         "quality": quality,
@@ -1004,7 +1117,9 @@ def build_data(bundle, existing_data, *, password_hasher, token_factory):
         }
         data["teachers"].append(teacher_profile)
         teacher_ids[key] = user_id
-        if not normalized.get("createTeacherAccounts", True):
+        # Les profils sans classe restent visibles comme ressources provisoires,
+        # mais aucun compte de connexion fantôme n'est créé pour eux.
+        if not normalized.get("createTeacherAccounts", True) or not teacher["classes"]:
             continue
         username = teacher["username"] or _username_base(teacher)
         base = username
@@ -1030,16 +1145,48 @@ def build_data(bundle, existing_data, *, password_hasher, token_factory):
         })
 
     class_ids = {}
+    existing_class_by_id = {
+        str(item.get("id")): item for item in data["classes"]
+        if isinstance(item, dict) and item.get("id") not in (None, "")
+    }
     for key, classroom in normalized["classes"].items():
-        class_id = token_factory(18)
-        class_ids[key] = class_id
         levels = classroom["levels"]
         auto_groups = [f"{classroom['name']}/{level}" for level in levels] if len(levels) > 1 else []
         groups = list(dict.fromkeys(auto_groups + classroom["groups"]))
         assigned = set(teacher_ids[t] for t in classroom["teachers"] if t in teacher_ids)
         principal_id = teacher_ids.get(classroom["principalTeacher"], "")
-        if principal_id:
-            assigned.add(principal_id)
+
+        if classroom.get("existingId") not in (None, ""):
+            class_id = classroom["existingId"]
+            class_ids[key] = class_id
+            local_class = existing_class_by_id.get(str(class_id))
+            if local_class is None:
+                raise ValueError(f"La classe locale {classroom['name']!r} n'existe plus. Relance la prévalidation.")
+            # Fusion strictement additive : aucune valeur locale non vide n'est remplacée.
+            for field, value in (
+                ("levels", levels),
+                ("groups", groups),
+                ("attendanceMode", classroom["attendanceMode"]),
+                ("periodMode", classroom["periodMode"]),
+                ("subjectRequirements", classroom["subjectRequirements"]),
+            ):
+                if local_class.get(field) in (None, "", []):
+                    local_class[field] = copy.deepcopy(value)
+            local_groups = local_class.get("groups")
+            if isinstance(local_groups, list):
+                local_class["groups"] = list(dict.fromkeys(local_groups + groups))
+            local_teacher_ids = local_class.get("teacherIds")
+            if local_teacher_ids is None:
+                local_teacher_ids = []
+                local_class["teacherIds"] = local_teacher_ids
+            if isinstance(local_teacher_ids, list):
+                local_class["teacherIds"] = list(dict.fromkeys(local_teacher_ids + sorted(assigned)))
+            if principal_id and not local_class.get("principalTeacherId"):
+                local_class["principalTeacherId"] = principal_id
+            continue
+
+        class_id = token_factory(18)
+        class_ids[key] = class_id
         data["classes"].append({
             "id": class_id, "name": classroom["name"],
             "level": "/".join(levels), "levels": levels,
@@ -1065,7 +1212,17 @@ def build_data(bundle, existing_data, *, password_hasher, token_factory):
         })
 
     room_ids = {}
+    existing_room_ids = {
+        str(item.get("id")): item for item in data["settings"]["rooms"]
+        if isinstance(item, dict) and item.get("id") not in (None, "")
+    }
     for key, room in normalized["rooms"].items():
+        if room.get("existingId") not in (None, ""):
+            room_id = room["existingId"]
+            if str(room_id) not in existing_room_ids:
+                raise ValueError(f"La salle locale {room['name']!r} n'existe plus. Relance la prévalidation.")
+            room_ids[key] = room_id
+            continue
         room_id = token_factory(18)
         room_ids[key] = room_id
         data["settings"]["rooms"].append({
@@ -1115,6 +1272,8 @@ def public_validation(validation):
     return {
         "valid": not bool(validation.get("errors")),
         "errors": validation.get("errors", []),
+        "totalErrors": validation.get("totalErrors", len(validation.get("errors", []))),
+        "omittedErrors": validation.get("omittedErrors", 0),
         "warnings": validation.get("warnings", []),
         "summary": validation.get("summary", {}),
         "quality": validation.get("quality", {}),
