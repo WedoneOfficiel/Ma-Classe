@@ -896,7 +896,6 @@ def main() -> None:
                 acknowledge_release_notes(page, "direction")
                 verify_release_journal(page, "admin", Path("artifacts/browser-v25"))
                 verify_settings_grid_geometry(page, "admin", Path("artifacts/browser-v25"))
-                verify_manual_room_settings(page)
                 page.evaluate("page='adminUsers';appSpace='teacher';render()")
                 verify_establishment_generator(page, Path("artifacts/browser-v25"))
                 page.evaluate("setAppearanceTheme('light')")
@@ -1956,6 +1955,10 @@ def main() -> None:
                 page.locator("button.scheduleToday").click()
                 expect(page.locator('[data-schedule-id="firefox-existing-course"]')).to_be_visible()
                 expect(page.locator('[data-schedule-id]').filter(has_text="Histoire")).to_be_visible()
+
+                # Validate manual room metadata after all schedule/Planner scenarios.
+                # This keeps the unique-site fixtures out of earlier timetable tests.
+                verify_manual_room_settings(page)
 
                 if page_errors:
                     raise AssertionError("Firefox page errors: " + " | ".join(page_errors))
