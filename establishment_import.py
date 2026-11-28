@@ -553,6 +553,11 @@ def validate_bundle(bundle, existing_data=None):
                     warnings.append(
                         f"La classe {record['name']!r} possède déjà un professeur principal ; cette affectation locale sera conservée."
                     )
+                local_period_mode = matches[0].get("periodMode")
+                if local_period_mode and local_period_mode != record["periodMode"]:
+                    warnings.append(
+                        f"La classe {record['name']!r} conserve son régime local ({local_period_mode}) ; le régime du fichier ({record['periodMode']}) ne le remplacera pas."
+                    )
         elif len(matches) > 1:
             errors.append(
                 f"La classe {record['name']!r} correspond à plusieurs fiches locales : rapprochement ambigu."
@@ -633,6 +638,36 @@ def validate_bundle(bundle, existing_data=None):
                 local_equipment = local_room.get("equipment")
                 if isinstance(local_equipment, list):
                     equipment = [str(item) for item in local_equipment]
+                local_unavailable = local_room.get("unavailable")
+                if isinstance(local_unavailable, list):
+                    preserved_unavailable = []
+                    for slot in local_unavailable:
+                        if not isinstance(slot, dict):
+                            continue
+                        day_value = slot.get("day")
+                        if isinstance(day_value, int) and not isinstance(day_value, bool):
+                            day = day_value
+                        elif isinstance(day_value, str):
+                            day = DAY_NAMES.get(day_value.strip().casefold())
+                        else:
+                            day = None
+                        start = slot.get("startMinutes")
+                        end = slot.get("endMinutes")
+                        if not isinstance(start, int) or isinstance(start, bool):
+                            raw_start = slot.get("start", "")
+                            if isinstance(raw_start, str) and TIME_RE.fullmatch(raw_start):
+                                hour, minute = map(int, raw_start.split(":"))
+                                start = hour * 60 + minute
+                        if not isinstance(end, int) or isinstance(end, bool):
+                            raw_end = slot.get("end", "")
+                            if isinstance(raw_end, str) and TIME_RE.fullmatch(raw_end):
+                                hour, minute = map(int, raw_end.split(":"))
+                                end = hour * 60 + minute
+                        if day is not None and 0 <= day <= 4 and isinstance(start, int) and isinstance(end, int) and start < end:
+                            preserved_unavailable.append({
+                                "day": day, "startMinutes": start, "endMinutes": end,
+                            })
+                    clean_unavailable = preserved_unavailable
         elif len(matches) > 1:
             errors.append(f"La salle {name!r} correspond à plusieurs fiches locales : rapprochement ambigu.")
         if normalized_name in incoming_room_names:
@@ -876,6 +911,7 @@ def validate_bundle(bundle, existing_data=None):
                 teacher_day_lessons[(teacher_key, lesson["day"])].append(lesson)
 
     # Détecte les conflits uniquement entre créneaux partageant une ressource.
+    conflict_error_count = 0
     for left_index, right_index in _iter_resource_overlap_pairs(lessons):
         left, right = lessons[left_index], lessons[right_index]
         if not _recurrences_overlap(left, right):
@@ -897,9 +933,14 @@ def validate_bundle(bundle, existing_data=None):
             errors.append(
                 f"Conflit entre les créneaux {left['key']} et {right['key']} ({', '.join(reasons)})."
             )
-            # La réponse publique est de toute façon limitée à 200 erreurs.
-            # Arrêter tôt évite d'énumérer des millions de paires toutes invalides.
-            if len(errors) >= 200:
+            # Le balayage des conflits possède un plafond distinct du reste
+            # de la validation : les autres contrôles (effectifs, horaires,
+            # références) continuent même si ce plafond est atteint.
+            conflict_error_count += 1
+            if conflict_error_count >= 10000:
+                errors.append(
+                    "Le contrôle détaillé des conflits a atteint sa limite de sécurité de 10 000 cas ; les autres contrôles ont continué."
+                )
                 break
 
     # Les volumes sont contrôlés uniquement lorsqu'un planning est effectivement
@@ -1174,6 +1215,8 @@ def build_data(bundle, existing_data, *, password_hasher, token_factory):
             # Fusion strictement additive : aucune valeur locale non vide n'est remplacée.
             for field, value in (
                 ("levels", levels),
+                ("level", "/".join(levels)),
+                ("doubleLevel", len(levels) > 1),
                 ("groups", groups),
                 ("attendanceMode", classroom["attendanceMode"]),
                 ("periodMode", classroom["periodMode"]),
