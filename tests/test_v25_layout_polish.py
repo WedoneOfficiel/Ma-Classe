@@ -49,5 +49,25 @@ class LayoutPolishTests(unittest.TestCase):
         self.assertIn(".pageTitleRow h1{font-size:22px!important", HTML)
 
 
+    def test_v252_settings_use_compact_semantic_columns(self):
+        # The Direction and teacher settings use explicit column containers,
+        # not nth-child grid placement or a card pushed below the whole grid.
+        self.assertIn("settingsColumnMain", JS)
+        self.assertIn("settingsColumnPeriods", JS)
+        self.assertIn("settingsColumnAdmin", JS)
+        self.assertIn("settingsEstablishmentCard", JS)
+        self.assertIn("settingsUpdateCard", JS)
+        self.assertIn(".settingsGrid.settingsLayout{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important", HTML)
+        self.assertIn(".settingsGrid.settingsLayout>.settingsColumn{display:flex!important;flex-direction:column!important", HTML)
+        self.assertIn("grid-template-areas:none!important", HTML)
+        self.assertIn("grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto auto!important", HTML)
+        self.assertIn(".settingsGrid.settingsLayout>.settingsColumnMain{grid-column:1!important;grid-row:1/3!important}", HTML)
+        self.assertIn(".settingsGrid.settingsLayout>.settingsColumnPeriods{grid-column:2!important;grid-row:1!important}", HTML)
+        self.assertIn(".settingsGrid.settingsLayout>.settingsColumnAdmin{grid-column:2!important;grid-row:2!important}", HTML)
+        self.assertIn(".settingsGrid.settingsStudentGrid{", HTML)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
