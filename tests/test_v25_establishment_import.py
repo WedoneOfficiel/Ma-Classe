@@ -497,6 +497,29 @@ class EstablishmentImportTests(unittest.TestCase):
         self.assertEqual(requirement["hoursBasis"], "specialty_choice")
         self.assertEqual(requirement["hoursPerWeek"], 6)
 
+    def test_annual_volume_subject_without_weekly_hours_is_preserved(self):
+        bundle = sample_bundle()
+        bundle["classes"][0]["subjectRequirements"] = [{
+            "subject": "Enseignement professionnel",
+            "hoursPerWeek": None,
+            "group": "",
+            "details": "360 heures annuelles. Volume réglementaire à répartir selon les semaines de cours et les PFMP.",
+            "hoursBasis": "annual_volume",
+            "reference": "Arrêté du 27 octobre 2025",
+        }]
+        validation = importer.validate_bundle(bundle)
+        self.assertEqual(validation["errors"], [])
+        data, _, _ = importer.build_data(
+            bundle,
+            {},
+            password_hasher=lambda value: "HASH:" + value,
+            token_factory=lambda size: "generated-token",
+        )
+        requirement = data["classes"][0]["subjectRequirements"][0]
+        self.assertIsNone(requirement["hoursPerWeek"])
+        self.assertEqual(requirement["hoursBasis"], "annual_volume")
+        self.assertIn("360 heures annuelles", requirement["details"])
+
     def test_null_subject_hours_require_explicit_non_allocated_basis(self):
         bundle = sample_bundle()
         bundle["classes"][0]["subjectRequirements"] = [{
