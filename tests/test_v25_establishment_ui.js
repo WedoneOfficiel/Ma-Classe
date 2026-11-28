@@ -14,6 +14,9 @@ assert(schema.properties.classes&&schema.properties.students&&schema.properties.
 assert(!JSON.stringify(schema).toLowerCase().includes('"password"'),'Le JSON ne doit jamais pouvoir fournir un mot de passe.');
 assert(app.includes("format:'maclasse-establishment',version:1"),'Le modèle exporté doit être versionné.');
 assert(app.includes("api('/api/admin/establishment-import/validate'"),'L’aperçu doit utiliser le validateur serveur.');
+assert(app.includes('const missingCalendars=[...selectedComponents].filter(component=>!brief.componentSchedules.some(row=>row.component===component))'),'La génération EDT doit exiger un calendrier par composante sélectionnée.');
+assert(app.includes('function downloadEstablishmentValidationReport()'),'Le rapport complet de prévalidation doit pouvoir être exporté.');
+assert(app.includes('quality?.status===\'not_calculable\''),'Un EDT absent doit afficher un rythme non calculable, pas zéro trou.');
 assert(app.includes("api('/api/admin/establishment-import/apply'"),'La confirmation doit passer par la route dédiée.');
 assert(app.includes("if(authUser?.role!=='admin')"),'L’outil doit vérifier le rôle Direction côté interface.');
 assert(app.includes('file.size>25*1024*1024'),'Le fichier JSON doit accepter les imports volumineux jusqu’à 25 Mo.');
