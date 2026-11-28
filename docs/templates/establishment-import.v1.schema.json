@@ -211,6 +211,38 @@
             "items": {
               "$ref": "#/$defs/unavailable"
             }
+          },
+          "serviceAssignments": {
+            "type": "array",
+            "maxItems": 500,
+            "description": "Services hebdomadaires structurés par classe, matière et groupe ; leur total est contrôlé par professeur.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "class",
+                "subject",
+                "hoursPerWeek"
+              ],
+              "properties": {
+                "class": {
+                  "$ref": "#/$defs/key"
+                },
+                "subject": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "group": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "hoursPerWeek": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 40
+                }
+              }
+            }
           }
         }
       }
