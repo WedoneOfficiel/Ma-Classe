@@ -644,6 +644,7 @@ def validate_bundle(bundle, existing_data=None):
             "existingId": existing_id,
         }
 
+    unassigned_multi_level_students = defaultdict(int)
     for key, raw in student_records.items():
         first = _text(raw.get("first"), f"students[{key}].first", errors, required=True, maximum=80)
         last = _text(raw.get("last"), f"students[{key}].last", errors, required=True, maximum=80)
@@ -669,6 +670,8 @@ def validate_bundle(bundle, existing_data=None):
                 # La ventilation peut rester inconnue à l'import initial :
                 # un niveau vide est conservé vide, jamais inventé.
                 valid_groups.update(f"{class_record['name']}/{level_name}" for level_name in class_record["levels"])
+                if not level:
+                    unassigned_multi_level_students[class_key] += 1
             if group and group not in valid_groups:
                 errors.append(f"Élève {key} : groupe {group!r} non défini pour {class_record['name']!r}.")
         students[key] = {
@@ -676,6 +679,12 @@ def validate_bundle(bundle, existing_data=None):
             "level": level, "group": group, "birth": birth.isoformat() if birth else "",
             "sex": sex, "email": email, "phone": phone, "notes": notes,
         }
+
+    for class_key, count in unassigned_multi_level_students.items():
+        if count:
+            warnings.append(
+                f"{count} élève(s) de {classes[class_key]['name']!r} n'ont pas encore de niveau attribué ; leur répartition reste à compléter."
+            )
 
     for key, record in classes.items():
         count = sum(1 for student in students.values() if student["class"] == key)
