@@ -409,6 +409,55 @@ class EstablishmentImportTests(unittest.TestCase):
         self.assertEqual(summary["roomsReused"], 1)
         self.assertEqual(len(credentials), 2)
 
+    def test_structured_teacher_services_are_validated_and_persisted(self):
+        bundle = sample_bundle()
+        bundle["teachers"][0]["serviceAssignments"] = [
+            {"class": "6A", "subject": "Français", "hoursPerWeek": 2},
+            {"class": "5A", "subject": "Français", "group": "5e A/5e", "hoursPerWeek": 1.5},
+        ]
+        result = self.validate(bundle)
+        self.assertFalse(result["errors"])
+        self.assertEqual(result["summary"]["teacherServiceAssignments"], 2)
+        self.assertEqual(result["summary"]["teacherServiceHours"], 3.5)
+        self.assertTrue(any("3.5 h/semaine" in warning for warning in result["warnings"]))
+
+        data, _credentials, _summary = importer.build_data(
+            bundle, {},
+            password_hasher=lambda value: "HASH:" + value,
+            token_factory=lambda size: "generated-" + str(size),
+        )
+        teacher_profile = next(x for x in data["teachers"] if x["first"] == "Élodie")
+        class_ids = {x["name"]: x["id"] for x in data["classes"]}
+        self.assertEqual(
+            teacher_profile["serviceAssignments"],
+            [
+                {"classId": class_ids["6e A"], "subject": "Français", "group": "", "hoursPerWeek": 2.0},
+                {"classId": class_ids["5e A"], "subject": "Français", "group": "5e A/5e", "hoursPerWeek": 1.5},
+            ],
+        )
+        teacher_account = next(x for x in data["users"] if x.get("role") == "teacher" and x["first"] == "Élodie")
+        self.assertEqual(teacher_account["serviceAssignments"], teacher_profile["serviceAssignments"])
+
+    def test_teacher_service_total_over_40_hours_is_rejected(self):
+        bundle = sample_bundle()
+        bundle["teachers"][0]["serviceAssignments"] = [
+            {"class": "6A", "subject": "Français", "hoursPerWeek": 25},
+            {"class": "5A", "subject": "Français", "hoursPerWeek": 20},
+        ]
+        errors = "\\n".join(self.validate(bundle)["errors"])
+        self.assertIn("45 h/semaine", errors)
+        self.assertIn("dépasse 40 h/semaine", errors)
+
+    def test_teacher_service_requires_existing_class_and_declared_subject(self):
+        bundle = sample_bundle()
+        bundle["teachers"][0]["serviceAssignments"] = [
+            {"class": "MISSING", "subject": "Français", "hoursPerWeek": 2},
+            {"class": "6A", "subject": "Latin", "hoursPerWeek": 2},
+        ]
+        errors = "\\n".join(self.validate(bundle)["errors"])
+        self.assertIn("classe 'MISSING' introuvable", errors)
+        self.assertIn("matière 'Latin'", errors)
+
     def test_unassigned_teacher_profile_does_not_create_login_account(self):
         bundle = sample_bundle()
         bundle["teachers"].append({
