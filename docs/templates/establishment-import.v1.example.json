@@ -59,6 +59,18 @@
       ],
       "classes": [
         "6A"
+      ],
+      "serviceAssignments": [
+        {
+          "class": "6A",
+          "subject": "Français",
+          "hoursPerWeek": 2
+        },
+        {
+          "class": "5A",
+          "subject": "Histoire",
+          "hoursPerWeek": 1
+        }
       ]
     },
     {
