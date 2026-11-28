@@ -28,6 +28,7 @@ Le cadrage distingue désormais les composantes pédagogiques (sélection multip
 - structure des classes saisie sous forme de lignes : composante, niveau, nombre de classes, effectif par classe et noms exacts facultatifs ;
 - matières saisies sous forme de lignes : composante, niveau, matière/domaine, volume horaire, groupe, détail des sous-domaines et statut de l'horaire ; un bouton préremplit les programmes nationaux selon les composantes et les niveaux ;
 - affectations des professeurs saisies sous forme de lignes : pseudonyme, composante, matières, classes et volume éventuel. Le même pseudonyme utilisé dans plusieurs composantes représente le même professeur et doit être regroupé dans un seul profil ;
+- services hebdomadaires des professeurs à exporter dans `teachers[].serviceAssignments`, une ligne par classe, matière et groupe éventuel, avec le volume exact en heures/semaine ; les volumes restent distincts des notes libres et leur total est contrôlé par professeur (plafond technique de 40 h/semaine) ;
 - calendriers saisis séparément par composante : jours de cours, horaires de début/fin, pause méridienne, récréations et particularités ;
 - anciennes précisions libres conservées dans un panneau replié afin de préserver les formulaires antérieurs et les cas atypiques ;
 - création ou non des fiches élèves, avec des pseudonymes générés ;
@@ -64,6 +65,14 @@ Le bouton ajoute aussi une ligne de structure pour chaque niveau, mais laisse vo
 Les statuts d'horaires sont conservés sans ambiguïté : horaire hebdomadaire, moyenne de cycle, moyenne indicative calculée depuis un volume annuel, volume annuel réglementaire exact sans équivalent hebdomadaire (`annual_volume`), choix de spécialité, volume global de cycle ou domaine sans quota horaire autonome. Les volumes `annual_volume` restent en heures annuelles et sont exclus des comparaisons de créneaux hebdomadaires ; le calendrier de PFMP et les semaines de cours doivent être connus avant toute distribution dans un emploi du temps. En maternelle, les **24 heures hebdomadaires concernent l'ensemble des enseignements** ; les textes ne répartissent pas un quota officiel par domaine. Ma Classe conserve donc les détails des apprentissages sans inventer des heures par sous-domaine. Un domaine sans horaire autonome n'est pas comparé à un cours isolé lors de la prévalidation du planning.
 
 Les références réglementaires et documentaires sont conservées comme métadonnées internes pour guider la génération et le contrôle ; elles ne sont pas affichées dans les lignes du formulaire. Le formulaire ne constitue pas un remplacement de l'arbitrage de la Direction : les options réellement ouvertes, les choix de spécialité et les particularités de l'établissement doivent être vérifiés avant la génération définitive de l'emploi du temps.
+
+## Services hebdomadaires des professeurs
+
+Le format V1 accepte désormais, sur chaque profil de professeur, une propriété facultative `serviceAssignments`. Chaque ligne contient une clé de classe, une matière, un groupe éventuel et `hoursPerWeek`. Une ligne représente un seul service classe/matière/groupe ; lorsqu'un enseignant intervient dans plusieurs classes ou composantes, les lignes sont regroupées sous son pseudonyme unique.
+
+MaClasse contrôle que la classe existe, que la matière figure dans les matières du professeur, que le groupe est défini et que le total des services déclarés ne dépasse pas 40 h/semaine. Les lignes sont conservées sur le profil enseignant avec les identifiants locaux des classes après import. Les notes libres restent complémentaires : elles ne remplacent pas les affectations structurées.
+
+Si le formulaire ne permet pas de ventiler précisément un total d'heures entre plusieurs matières ou classes, ChatGPT doit demander cette ventilation plutôt que de l'inventer.
 
 ## Comptes professeurs et fiches élèves facultatifs
 
