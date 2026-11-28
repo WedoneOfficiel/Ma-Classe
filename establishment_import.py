@@ -1336,6 +1336,7 @@ def public_validation(validation):
         "errors": validation.get("errors", []),
         "totalErrors": validation.get("totalErrors", len(validation.get("errors", []))),
         "omittedErrors": validation.get("omittedErrors", 0),
+        "diagnosticsTruncated": bool(validation.get("omittedErrors", 0)),
         "warnings": validation.get("warnings", []),
         "summary": validation.get("summary", {}),
         "quality": validation.get("quality", {}),
