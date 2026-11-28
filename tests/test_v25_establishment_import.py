@@ -428,6 +428,19 @@ class EstablishmentImportTests(unittest.TestCase):
         self.assertEqual(len(credentials), 2)
         self.assertFalse(any(user.get("first") == "Professeur" for user in data["users"]))
 
+    def test_variable_period_mode_is_reported_without_silent_conversion(self):
+        bundle = sample_bundle()
+        bundle["classes"][0]["periodMode"] = "variable"
+        result = self.validate(bundle)
+        self.assertTrue(any("periodMode='variable'" in x for x in result["errors"]))
+        self.assertEqual(result["_normalized"]["classes"]["6A"]["periodMode"], "")
+        with self.assertRaisesRegex(ValueError, "periodMode"):
+            importer.build_data(
+                bundle, {},
+                password_hasher=lambda value: "HASH:" + value,
+                token_factory=lambda size: "generated-" + str(size),
+            )
+
     def test_subject_hours_reject_invalid_types_and_values(self):
         for bad in (True, "2", 0, 41):
             bundle = sample_bundle()
