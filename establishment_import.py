@@ -407,8 +407,11 @@ def validate_bundle(bundle, existing_data=None):
             errors.append(f"La classe {name or key} : attendanceMode doit être 'hour' ou 'halfday'.")
             attendance_mode = "hour"
         if period_mode not in ("trimestres", "semestres"):
-            errors.append(f"La classe {name or key} : periodMode doit être 'trimestres' ou 'semestres'.")
-            period_mode = "trimestres"
+            errors.append(
+                f"La classe {name or key} : periodMode={period_mode!r} n'est pas importable en V1 ; "
+                "seuls 'trimestres' et 'semestres' sont pris en charge. Aucun régime de remplacement ne sera choisi."
+            )
+            period_mode = ""
         principal = _key(raw.get("principalTeacher", ""), f"Classe {key} : principalTeacher", errors, required=False)
         teacher_keys = _key_list(raw.get("teachers", []), f"Classe {key} : teachers", errors)
         requirements = raw.get("subjectRequirements", [])
@@ -582,7 +585,11 @@ def validate_bundle(bundle, existing_data=None):
     requested_usernames = set()
     for key, record in teachers.items():
         username = record["username"]
-        if create_teacher_accounts and record["classes"] and username:
+        has_class_assignment = bool(record["classes"]) or any(
+            key in classroom["teachers"] or classroom["principalTeacher"] == key
+            for classroom in classes.values()
+        )
+        if create_teacher_accounts and has_class_assignment and username:
             if username in existing_usernames or username in requested_usernames:
                 errors.append(f"Identifiant professeur {username!r} déjà utilisé.")
             requested_usernames.add(username)
@@ -946,46 +953,49 @@ def validate_bundle(bundle, existing_data=None):
     # Les volumes sont contrôlés uniquement lorsqu'un planning est effectivement
     # fourni. Un import de structure avec schedule=[] conserve le référentiel
     # horaire sans fabriquer 0 h ni générer des erreurs bloquantes.
-    if schedule:
-        for class_key, class_record in classes.items():
-            all_groups = set(class_record["groups"])
-            if len(class_record["levels"]) > 1:
-                all_groups.update(f"{class_record['name']}/{level}" for level in class_record["levels"])
-            all_groups.update(
-                student["group"] for student in students.values()
-                if student["class"] == class_key and student["group"]
-            )
-            for requirement in class_record["subjectRequirements"]:
-                if requirement.get("hoursPerWeek") is None or requirement.get("hoursBasis") in ("not_allocated", "annual_volume", "global_cycle", "specialty_choice"):
-                    continue
-                requested_group = requirement["group"]
-                if requested_group and requested_group not in all_groups:
-                    errors.append(
-                        f"Classe {class_record['name']!r} : le groupe {requested_group!r} "
-                        "de la répartition horaire n'existe pas."
+    for class_key, class_record in classes.items():
+        all_groups = set(class_record["groups"])
+        if len(class_record["levels"]) > 1:
+            all_groups.update(f"{class_record['name']}/{level}" for level in class_record["levels"])
+        all_groups.update(
+            student["group"] for student in students.values()
+            if student["class"] == class_key and student["group"]
+        )
+        for requirement in class_record["subjectRequirements"]:
+            if requirement.get("hoursPerWeek") is None or requirement.get("hoursBasis") in ("not_allocated", "annual_volume", "global_cycle", "specialty_choice"):
+                continue
+            requested_group = requirement["group"]
+            if requested_group and requested_group not in all_groups:
+                errors.append(
+                    f"Classe {class_record['name']!r} : le groupe {requested_group!r} "
+                    "de la répartition horaire n'existe pas."
+                )
+                continue
+            # En mode structure seule, les références sont contrôlées mais les
+            # volumes attendront la création du véritable emploi du temps.
+            if not schedule:
+                continue
+            cohorts = [requested_group] if requested_group else (sorted(all_groups) if all_groups else [""])
+            for cohort in cohorts:
+                supplied = 0.0
+                for lesson in lessons_by_class.get(class_key, ()):
+                    if lesson["subject"].casefold() != requirement["subject"].casefold():
+                        continue
+                    if lesson["group"] and lesson["group"] != cohort:
+                        continue
+                    if lesson["recurrence"] == "once":
+                        continue
+                    supplied += (
+                        (lesson["endMinutes"] - lesson["startMinutes"])
+                        / 60.0
+                        / _period_weeks(lesson)
                     )
-                    continue
-                cohorts = [requested_group] if requested_group else (sorted(all_groups) if all_groups else [""])
-                for cohort in cohorts:
-                    supplied = 0.0
-                    for lesson in lessons_by_class.get(class_key, ()):
-                        if lesson["subject"].casefold() != requirement["subject"].casefold():
-                            continue
-                        if lesson["group"] and lesson["group"] != cohort:
-                            continue
-                        if lesson["recurrence"] == "once":
-                            continue
-                        supplied += (
-                            (lesson["endMinutes"] - lesson["startMinutes"])
-                            / 60.0
-                            / _period_weeks(lesson)
-                        )
-                    if abs(supplied - requirement["hoursPerWeek"]) > 0.01:
-                        cohort_label = f" ({cohort})" if cohort else ""
-                        errors.append(
-                            f"Classe {class_record['name']!r}{cohort_label} : {requirement['subject']} prévoit "
-                            f"{requirement['hoursPerWeek']:g} h/semaine mais le planning en fournit {supplied:g}."
-                        )
+                if abs(supplied - requirement["hoursPerWeek"]) > 0.01:
+                    cohort_label = f" ({cohort})" if cohort else ""
+                    errors.append(
+                        f"Classe {class_record['name']!r}{cohort_label} : {requirement['subject']} prévoit "
+                        f"{requirement['hoursPerWeek']:g} h/semaine mais le planning en fournit {supplied:g}."
+                    )
 
     if not classes:
         errors.append("Le dossier doit contenir au moins une classe.")
