@@ -387,7 +387,7 @@ def validate_bundle(bundle, existing_data=None):
     rooms_raw = bundle.get("rooms", [])
     schedule_raw = bundle.get("schedule", [])
     class_records = _unique_records(classes_raw, "classes", errors, {"key", "name", "levels", "groups", "attendanceMode", "periodMode", "principalTeacher", "teachers", "subjectRequirements", "expectedStudentCount"})
-    teacher_records = _unique_records(teachers_raw, "teachers", errors, {"key", "first", "last", "email", "phone", "profileNotes", "subjects", "classes", "username", "unavailable"})
+    teacher_records = _unique_records(teachers_raw, "teachers", errors, {"key", "first", "last", "email", "phone", "profileNotes", "subjects", "classes", "username", "unavailable", "serviceAssignments"})
     student_records = _unique_records(students_raw, "students", errors, {"key", "first", "last", "class", "level", "group", "birth", "sex", "email", "phone", "notes"})
     if not create_student_profiles and student_records:
         errors.append("createStudentProfiles=false : students doit être une liste vide ; les identités seront ajoutées plus tard dans Ma Classe.")
@@ -501,6 +501,41 @@ def validate_bundle(bundle, existing_data=None):
         notes = _text(raw.get("profileNotes", ""), f"teachers[{key}].profileNotes", errors, maximum=4000)
         subjects = _string_list(raw.get("subjects", []), f"teachers[{key}].subjects", errors, maximum_items=80, item_maximum=80)
         class_keys = _key_list(raw.get("classes", []), f"teachers[{key}].classes", errors)
+        raw_service_assignments = raw.get("serviceAssignments", [])
+        if not isinstance(raw_service_assignments, list) or len(raw_service_assignments) > 500:
+            errors.append(f"Professeur {key} : serviceAssignments doit être une liste de 500 affectations maximum.")
+            raw_service_assignments = []
+        service_assignments = []
+        for index, assignment in enumerate(raw_service_assignments):
+            label = f"Professeur {key} : serviceAssignments[{index}]"
+            if not isinstance(assignment, dict):
+                errors.append(f"{label} doit être un objet.")
+                continue
+            _check_fields(
+                assignment,
+                {"class", "subject", "group", "hoursPerWeek"},
+                label,
+                errors,
+            )
+            assignment_class = _key(assignment.get("class"), f"{label}.class", errors, required=True)
+            assignment_subject = _text(assignment.get("subject"), f"{label}.subject", errors, required=True, maximum=80)
+            assignment_group = _text(assignment.get("group", ""), f"{label}.group", errors, maximum=80)
+            raw_assignment_hours = assignment.get("hoursPerWeek")
+            try:
+                if isinstance(raw_assignment_hours, bool) or not isinstance(raw_assignment_hours, (int, float)):
+                    raise ValueError()
+                assignment_hours = float(raw_assignment_hours)
+                if not (0 < assignment_hours <= 40):
+                    raise ValueError()
+            except (TypeError, ValueError):
+                errors.append(f"{label}.hoursPerWeek doit être un nombre supérieur à 0 et inférieur ou égal à 40.")
+                assignment_hours = 0.0
+            service_assignments.append({
+                "class": assignment_class,
+                "subject": assignment_subject,
+                "group": assignment_group,
+                "hoursPerWeek": assignment_hours,
+            })
         username = _text(raw.get("username", ""), f"teachers[{key}].username", errors, maximum=40).lower()
         if username and not USERNAME_RE.fullmatch(username):
             errors.append(f"Professeur {key} : username doit contenir 3 à 40 caractères minuscules, chiffres, point, tiret ou underscore.")
@@ -524,6 +559,7 @@ def validate_bundle(bundle, existing_data=None):
             "key": key, "first": first, "last": last, "email": email, "phone": phone,
             "profileNotes": notes, "subjects": subjects, "classes": class_keys,
             "username": username, "unavailable": clean_unavailable,
+            "serviceAssignments": service_assignments,
         }
 
     existing_classes_by_name = defaultdict(list)
@@ -826,8 +862,73 @@ def validate_bundle(bundle, existing_data=None):
         if effective_group:
             student_count_by_class_group[(class_key, effective_group)] += 1
 
-    # Les affectations de classe sont la réunion des listes classe/professeur
-    # et des professeurs réellement présents dans les cours.
+    # Les services structurés constituent aussi une affectation pédagogique :
+    # une ligne relie explicitement un professeur, une classe, une matière,
+    # un groupe éventuel et un volume hebdomadaire.
+    teacher_service_totals = {}
+    teacher_service_assignment_count = 0
+    teacher_service_hours_total = 0.0
+    for teacher_key, teacher_record in teachers.items():
+        seen_services = set()
+        service_total = 0.0
+        for index, assignment in enumerate(teacher_record["serviceAssignments"]):
+            class_key = assignment["class"]
+            if class_key not in classes:
+                errors.append(
+                    f"Professeur {teacher_key} : affectation de service {index + 1}, classe {class_key!r} introuvable."
+                )
+                continue
+            if class_key not in teacher_record["classes"]:
+                teacher_record["classes"].append(class_key)
+            if teacher_key not in classes[class_key]["teachers"]:
+                classes[class_key]["teachers"].append(teacher_key)
+            if assignment["subject"].casefold() not in {
+                subject.casefold() for subject in teacher_record["subjects"]
+            }:
+                errors.append(
+                    f"Professeur {teacher_key} : la matière {assignment['subject']!r} de son service "
+                    "n'est pas déclarée dans ses matières."
+                )
+            if assignment["group"]:
+                allowed_groups = set(classes[class_key]["groups"])
+                if len(classes[class_key]["levels"]) > 1:
+                    allowed_groups.update(
+                        f"{classes[class_key]['name']}/{level}"
+                        for level in classes[class_key]["levels"]
+                    )
+                if assignment["group"] not in allowed_groups:
+                    errors.append(
+                        f"Professeur {teacher_key} : groupe {assignment['group']!r} introuvable "
+                        f"dans la classe {classes[class_key]['name']!r}."
+                    )
+            identity = (
+                class_key,
+                assignment["subject"].casefold(),
+                assignment["group"].casefold(),
+            )
+            if identity in seen_services:
+                errors.append(
+                    f"Professeur {teacher_key} : affectation de service répétée pour "
+                    f"{classes[class_key]['name']} / {assignment['subject']} / {assignment['group'] or 'classe entière'}."
+                )
+            seen_services.add(identity)
+            service_total += assignment["hoursPerWeek"]
+            teacher_service_assignment_count += 1
+        if service_total > 40.0:
+            errors.append(
+                f"Professeur {teacher_key} : le total des services déclarés ({service_total:g} h/semaine) "
+                "dépasse 40 h/semaine. Vérifie les volumes ou les doublons."
+            )
+        teacher_service_totals[teacher_key] = round(service_total, 2)
+        teacher_service_hours_total += service_total
+        if teacher_record["serviceAssignments"]:
+            warnings.append(
+                f"Service déclaré pour {teacher_record['first']} {teacher_record['last']} : "
+                f"{service_total:g} h/semaine sur {len(teacher_record['serviceAssignments'])} affectation(s)."
+            )
+
+    # Les affectations de classe sont la réunion des listes classe/professeur,
+    # des services déclarés et des professeurs réellement présents dans les cours.
     for class_key, class_record in classes.items():
         assigned = set(class_record["teachers"])
         if class_record["principalTeacher"]:
@@ -1095,6 +1196,8 @@ def validate_bundle(bundle, existing_data=None):
             "teachers": len(teachers),
             "teacherAccounts": sum(1 for item in teachers.values() if create_teacher_accounts and item["classes"]),
             "unassignedTeachers": sum(1 for item in teachers.values() if not item["classes"]),
+            "teacherServiceAssignments": teacher_service_assignment_count,
+            "teacherServiceHours": round(teacher_service_hours_total, 2),
             "rooms": len(rooms),
             "roomsCreated": sum(1 for item in rooms.values() if not item.get("existingId")),
             "roomsReused": sum(1 for item in rooms.values() if item.get("existingId")),
@@ -1174,6 +1277,7 @@ def build_data(bundle, existing_data, *, password_hasher, token_factory):
             "email": teacher["email"], "phone": teacher["phone"],
             "subjects": teacher["subjects"], "profileNotes": teacher["profileNotes"],
             "active": True, "scheduleUnavailable": teacher["unavailable"],
+            "serviceAssignments": [],
         }
         data["teachers"].append(teacher_profile)
         teacher_ids[key] = user_id
@@ -1258,6 +1362,34 @@ def build_data(bundle, existing_data, *, password_hasher, token_factory):
             "subjectRequirements": classroom["subjectRequirements"],
             "teacherIds": sorted(assigned), "principalTeacherId": principal_id,
         })
+
+    # Résout les références JSON des services vers les identifiants locaux.
+    # Les affectations sont conservées sur la fiche professeur et sur son compte
+    # éventuel, sans détourner teacherAssignments (réservé aux remplacements).
+    teacher_profiles_by_id = {
+        str(profile.get("id")): profile
+        for profile in data["teachers"] if isinstance(profile, dict)
+    }
+    teacher_users_by_id = {
+        str(user.get("id")): user
+        for user in data["users"] if isinstance(user, dict) and user.get("role") == "teacher"
+    }
+    for teacher_key, teacher in normalized["teachers"].items():
+        user_id = str(teacher_ids[teacher_key])
+        mapped_services = [
+            {
+                "classId": class_ids[item["class"]],
+                "subject": item["subject"],
+                "group": item["group"],
+                "hoursPerWeek": item["hoursPerWeek"],
+            }
+            for item in teacher["serviceAssignments"]
+            if item["class"] in class_ids
+        ]
+        if user_id in teacher_profiles_by_id:
+            teacher_profiles_by_id[user_id]["serviceAssignments"] = copy.deepcopy(mapped_services)
+        if user_id in teacher_users_by_id:
+            teacher_users_by_id[user_id]["serviceAssignments"] = copy.deepcopy(mapped_services)
 
     for key, student in normalized["students"].items():
         class_id = class_ids[student["class"]]
