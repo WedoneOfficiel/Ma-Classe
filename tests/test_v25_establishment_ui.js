@@ -212,7 +212,7 @@ const curriculumEnd=generatorSource.indexOf('\nfunction prefillNationalCurriculu
 assert(curriculumStart>=0&&curriculumEnd>curriculumStart,'Le catalogue national doit être isolable.');
 const curriculumSandbox={};
 vm.runInNewContext(generatorSource.slice(curriculumStart,curriculumEnd)+
-  '\nresult=mcNationalCurriculumCatalog(["Maternelle","Élémentaire","Collège","Lycée général","Lycée technologique"],["STMG"],["Mathématiques","Sciences économiques et sociales"]);',
+  '\nresult=mcNationalCurriculumCatalog(["Maternelle","Élémentaire","Collège","Lycée général","Lycée technologique","Lycée professionnel"],["STMG"],["Mathématiques","Sciences économiques et sociales"]);',
   curriculumSandbox);
 const curriculum=Array.from(curriculumSandbox.result);
 const pick=(component,level,subject)=>curriculum.find(x=>x.component===component&&x.level===level&&x.subject===subject);
