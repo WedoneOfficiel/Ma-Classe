@@ -76,6 +76,7 @@ class EstablishmentImportTests(unittest.TestCase):
             "establishment": "Collège des Tilleuls",
             "classes": 2, "classesCreated": 2, "classesReused": 0,
             "students": 3, "teachers": 2, "teacherAccounts": 2, "unassignedTeachers": 0,
+            "teacherServiceAssignments": 0, "teacherServiceHours": 0,
             "rooms": 2, "roomsCreated": 2, "roomsReused": 0, "scheduleSlots": 3,
         })
         counter = {"n": 0}
