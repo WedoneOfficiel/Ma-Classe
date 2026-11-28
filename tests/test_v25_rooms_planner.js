@@ -69,6 +69,23 @@ assert(savedRoom&&savedRoom.name==='Nouvelle salle de test','Une salle enregistr
 const savedRoomOptions=Array.from(context.plannerRoomOptions(30,['vidéoprojecteur'],1,'08:30','09:30')).map(x=>x.name);
 assert(savedRoomOptions.includes('Nouvelle salle de test'),'Une salle créée dans Paramètres doit être disponible dans la recherche Planner si elle satisfait les critères.');
 
+
+// Le renommage conserve les liens de créneaux, y compris lors de l'ajout d'un site.
+context.db.schedule.push(
+ {id:'site-test-slot-linked',room:'B204',roomId:'r1'},
+ {id:'site-test-slot-legacy',room:'B204'}
+);
+newRoomForm.name='B204 renommée';
+newRoomForm.site='Site A';
+context.savePlannerRoom({preventDefault(){},target:{}},0);
+const linkedSiteSlot=context.db.schedule.find(slot=>slot.id==='site-test-slot-linked');
+const linkedLegacySlot=context.db.schedule.find(slot=>slot.id==='site-test-slot-legacy');
+assert(linkedSiteSlot&&linkedSiteSlot.room==='Site A — B204 renommée'&&linkedSiteSlot.roomId==='r1',
+ 'Renommer une salle liée doit mettre à jour le libellé du créneau sans perdre son identifiant.');
+assert(linkedLegacySlot&&linkedLegacySlot.room==='Site A — B204 renommée'&&linkedLegacySlot.roomId==='r1',
+ 'Les anciens créneaux sans roomId doivent aussi être reliés à la bonne fiche lors du renommage.');
+
+
 const roomTestEsc=value=>String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const openPlannerUi=sliceBetween(app,'function openPlanner(){','function runPlanner(e)');
 const plannerUiContext={
@@ -177,7 +194,10 @@ assert.strictEqual(searchedSlots,9,'La recherche doit examiner les créneaux sui
 assert(lateRoomModal.body.includes('Salle enfin disponible'),'Un créneau ultérieur disposant d’une salle doit être proposé même si les huit premiers en sont dépourvus.');
 
 assert(app.includes('scheduleAvailabilityConflicts(c)'),'La validation du formulaire de cours doit aussi vérifier les indisponibilités.');
-assert(app.includes('slot.room=name;slot.roomId=roomId'),'Renommer une salle doit préserver les liens de ses créneaux.');
+assert(app.includes('slot.room=nextLabel;slot.roomId=roomId'),'Renommer ou déplacer une salle doit préserver les liens de ses créneaux.');
+assert(app.includes('const previousLabel=previousSite?previousSite+'),'Le renommage d’une salle doit prendre en compte son site précédent.');
+assert(app.includes('const nextLabel=site?site+'),'Le renommage d’une salle doit construire son nouveau libellé avec le site.');
+
 assert(app.includes("confirmModal(message,'Supprimer la salle'"),'La suppression d’une salle liée doit demander confirmation.');
 const cssStart=html.indexOf('<style id="v2520-settings-and-release-notes">');
 assert(cssStart>=0,'La grille Paramètres doit être définie dans une feuille de style active.');
