@@ -11,6 +11,7 @@
 | [Configuration établissement avec ChatGPT](CONFIGURATION_ETABLISSEMENT_CHATGPT.md) | Préparer, anonymiser, prévalider et importer un JSON d'établissement (25 Mo maximum) |
 | [Créer et évaluer des compétences](COMPETENCES_EVALUATIONS.md) | Référentiel, création depuis une évaluation, niveaux de maîtrise et bilan des compétences |
 | [Recette physique V25.2.0](RECETTE_PHYSIQUE_V25.2.0.md) | Contrôles sur une copie de données avant fusion et publication |
+| [Transition V25.2.0 → V26](TRANSITION_V25_V26.md) | Architecture Desktop, reprise sans perte des données, serveur, transport natif et mises à jour gratuites |
 
 ## Qualité et suivi du produit
 
