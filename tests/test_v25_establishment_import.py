@@ -77,6 +77,8 @@ class EstablishmentImportTests(unittest.TestCase):
             "classes": 2, "classesCreated": 2, "classesReused": 0,
             "students": 3, "teachers": 2, "teacherAccounts": 2, "unassignedTeachers": 0,
             "teacherServiceAssignments": 0, "teacherServiceHours": 0,
+            "teachersWithServicePlans": 0, "teachersWithoutServicePlans": 2,
+            "teacherServiceTotals": [],
             "rooms": 2, "roomsCreated": 2, "roomsReused": 0, "scheduleSlots": 3,
         })
         counter = {"n": 0}
@@ -420,6 +422,10 @@ class EstablishmentImportTests(unittest.TestCase):
         self.assertFalse(result["errors"])
         self.assertEqual(result["summary"]["teacherServiceAssignments"], 2)
         self.assertEqual(result["summary"]["teacherServiceHours"], 3.5)
+        self.assertEqual(result["summary"]["teachersWithServicePlans"], 1)
+        self.assertEqual(result["summary"]["teacherServiceTotals"], [
+            {"teacher": "Élodie Martin", "assignments": 2, "hoursPerWeek": 3.5},
+        ])
         self.assertTrue(any("3.5 h/semaine" in warning for warning in result["warnings"]))
 
         data, _credentials, _summary = importer.build_data(
