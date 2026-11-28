@@ -921,12 +921,6 @@ def validate_bundle(bundle, existing_data=None):
             )
         teacher_service_totals[teacher_key] = round(service_total, 2)
         teacher_service_hours_total += service_total
-        if teacher_record["serviceAssignments"]:
-            warnings.append(
-                f"Service déclaré pour {teacher_record['first']} {teacher_record['last']} : "
-                f"{service_total:g} h/semaine sur {len(teacher_record['serviceAssignments'])} affectation(s)."
-            )
-
     # Les affectations de classe sont la réunion des listes classe/professeur,
     # des services déclarés et des professeurs réellement présents dans les cours.
     for class_key, class_record in classes.items():
@@ -948,6 +942,24 @@ def validate_bundle(bundle, existing_data=None):
             if teacher_key in class_record["teachers"]
         }
         teacher_record["classes"] = sorted(set(teacher_record["classes"]) | assigned_classes)
+
+    teachers_with_service_plans = sum(
+        1 for teacher in teachers.values() if teacher["serviceAssignments"]
+    )
+    teachers_without_service_plans = sum(
+        1 for teacher in teachers.values()
+        if teacher["classes"] and not teacher["serviceAssignments"]
+    )
+    if teachers_without_service_plans:
+        warnings.append(
+            f"{teachers_without_service_plans} professeur(s) avec au moins une classe affectée "
+            "n'ont pas de services structurés : leurs volumes hebdomadaires ne peuvent pas encore être contrôlés."
+        )
+    if teachers_with_service_plans:
+        warnings.append(
+            f"Services structurés renseignés pour {teachers_with_service_plans} professeur(s) : "
+            f"{teacher_service_assignment_count} affectation(s), {teacher_service_hours_total:g} h/semaine au total."
+        )
 
     # Une affectation à une matière doit aussi être cohérente avec l'affectation de classe.
     for lesson in schedule.values():
@@ -1198,6 +1210,17 @@ def validate_bundle(bundle, existing_data=None):
             "unassignedTeachers": sum(1 for item in teachers.values() if not item["classes"]),
             "teacherServiceAssignments": teacher_service_assignment_count,
             "teacherServiceHours": round(teacher_service_hours_total, 2),
+            "teachersWithServicePlans": teachers_with_service_plans,
+            "teachersWithoutServicePlans": teachers_without_service_plans,
+            "teacherServiceTotals": [
+                {
+                    "teacher": f"{teacher['first']} {teacher['last']}".strip(),
+                    "assignments": len(teacher["serviceAssignments"]),
+                    "hoursPerWeek": teacher_service_totals.get(key, 0.0),
+                }
+                for key, teacher in teachers.items()
+                if teacher["serviceAssignments"]
+            ],
             "rooms": len(rooms),
             "roomsCreated": sum(1 for item in rooms.values() if not item.get("existingId")),
             "roomsReused": sum(1 for item in rooms.values() if item.get("existingId")),
