@@ -11,6 +11,8 @@ assert.strictEqual((app.match(/function openStudentAccountEditor\(/g)||[]).lengt
 assert.strictEqual(example.format,'maclasse-establishment');
 assert.strictEqual(example.version,1);
 assert(schema.properties.classes&&schema.properties.students&&schema.properties.teachers&&schema.properties.rooms&&schema.properties.schedule);
+assert(schema.properties.teachers.items.properties.serviceAssignments.items.properties.hoursPerWeek,'Le schéma doit décrire les services hebdomadaires par professeur.');
+assert(app.includes('serviceAssignments sous forme de lignes'),'Le prompt doit demander les services enseignants structurés.');
 assert(!JSON.stringify(schema).toLowerCase().includes('"password"'),'Le JSON ne doit jamais pouvoir fournir un mot de passe.');
 assert(app.includes("format:'maclasse-establishment',version:1"),'Le modèle exporté doit être versionné.');
 assert(app.includes("api('/api/admin/establishment-import/validate'"),'L’aperçu doit utiliser le validateur serveur.');
