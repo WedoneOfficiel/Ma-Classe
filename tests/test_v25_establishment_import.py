@@ -428,10 +428,14 @@ class EstablishmentImportTests(unittest.TestCase):
         ])
         self.assertTrue(any("3.5 h/semaine" in warning for warning in result["warnings"]))
 
+        token_counter = {"n": 0}
+        def token_factory(size):
+            token_counter["n"] += 1
+            return f"service-token-{token_counter['n']}"
         data, _credentials, _summary = importer.build_data(
             bundle, {},
             password_hasher=lambda value: "HASH:" + value,
-            token_factory=lambda size: "generated-" + str(size),
+            token_factory=token_factory,
         )
         teacher_profile = next(x for x in data["teachers"] if x["first"] == "Élodie")
         class_ids = {x["name"]: x["id"] for x in data["classes"]}
