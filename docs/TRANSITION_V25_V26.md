@@ -215,7 +215,7 @@ Les anciennes branches encore porteuses de commits doivent être auditées avant
 
 1. Terminer la recette utilisateur de V25.2.0 sur une copie isolée.
 2. Corriger les écarts confirmés et relancer la CI de la tête exacte.
-3. Fusionner V25.2.0, valider `main), publier la release signée et vérifier la mise à jour sur la copie.
+3. Fusionner V25.2.0, valider `main`, publier la release signée et vérifier la mise à jour sur la copie.
 4. Créer `beta` depuis `main` publié et actualiser la politique de branches.
 5. Implémenter les préparations P0 de transport, plateforme et chemins.
 6. Construire le premier client MaClasse Desktop avec l'ENT existant, sans Collabora dans cette toute première étape.
