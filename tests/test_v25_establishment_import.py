@@ -74,8 +74,9 @@ class EstablishmentImportTests(unittest.TestCase):
         self.assertEqual(result["errors"], [])
         self.assertEqual(result["summary"], {
             "establishment": "Collège des Tilleuls",
-            "classes": 2, "students": 3, "teachers": 2, "teacherAccounts": 2,
-            "rooms": 2, "scheduleSlots": 3,
+            "classes": 2, "classesCreated": 2, "classesReused": 0,
+            "students": 3, "teachers": 2, "teacherAccounts": 2, "unassignedTeachers": 0,
+            "rooms": 2, "roomsCreated": 2, "roomsReused": 0, "scheduleSlots": 3,
         })
         counter = {"n": 0}
         def token_factory(size):
@@ -194,20 +195,35 @@ class EstablishmentImportTests(unittest.TestCase):
         bundle = sample_bundle()
         bundle["classes"].append(dict(bundle["classes"][0], key="6A-copy"))
         bundle["rooms"].append(dict(bundle["rooms"][0], key="R1-copy"))
-        errors = "\n".join(self.validate(bundle)["errors"])
+        errors = "\\n".join(self.validate(bundle)["errors"])
         self.assertIn("nom de classe", errors)
         self.assertIn("nom de salle", errors)
         existing = {
             "classes": [{"id": "c1", "name": "6e A"}],
             "settings": {"rooms": [{"id": "r1", "name": "B204"}]},
         }
-        errors = "\n".join(self.validate(sample_bundle(), existing)["errors"])
-        self.assertIn("existe déjà", errors)
+        result = self.validate(sample_bundle(), existing)
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["summary"]["classesReused"], 1)
+        self.assertEqual(result["summary"]["roomsReused"], 1)
+        self.assertTrue(any("classe '6e A' sera réutilisée" in x for x in result["warnings"]))
+        self.assertTrue(any("salle 'B204' sera réutilisée" in x for x in result["warnings"]))
+        self.assertEqual(result["_normalized"]["classes"]["6A"]["existingId"], "c1")
+        self.assertEqual(result["_normalized"]["rooms"]["R1"]["existingId"], "r1")
 
-    def test_rejects_missing_levels_for_multi_level_classes(self):
+    def test_allows_multi_level_student_without_inventing_level(self):
         bundle = sample_bundle()
         bundle["students"][2].pop("level")
-        self.assertTrue(any("le niveau doit être indiqué" in x for x in self.validate(bundle)["errors"]))
+        result = self.validate(bundle)
+        self.assertFalse(any("le niveau doit être indiqué" in x for x in result["errors"]))
+        self.assertTrue(any("répartition" in x.lower() for x in result["warnings"]))
+        data, _credentials, _summary = importer.build_data(
+            bundle, {},
+            password_hasher=lambda value: "HASH:" + value,
+            token_factory=lambda size: "generated-" + str(size),
+        )
+        student = next(x for x in data["students"] if x["first"] == "Chloé")
+        self.assertEqual((student["level"], student["group"]), ("", ""))
 
     def test_rejects_invalid_student_count_and_group(self):
         bundle = sample_bundle()
@@ -341,6 +357,76 @@ class EstablishmentImportTests(unittest.TestCase):
         self.assertEqual(result["quality"]["classDaysWithGaps"], 0)
         self.assertEqual(result["quality"]["weeklyGapHours"], 0)
         self.assertIn("teacherWeeklyGapHours", result["quality"])
+
+    def test_more_than_200_independent_errors_are_reported(self):
+        bundle = sample_bundle()
+        bundle["schedule"] = []
+        for index in range(205):
+            bundle["classes"].append({
+                "key": f"INVALID-{index}",
+                "name": f"Classe invalide {index}",
+                "levels": ["6e"],
+                "periodMode": "variable-non-prise-en-charge",
+            })
+        result = self.validate(bundle)
+        self.assertGreater(result["totalErrors"], 200)
+        self.assertGreater(len(result["errors"]), 200)
+        self.assertEqual(result["omittedErrors"], 0)
+
+    def test_reuses_existing_class_and_room_without_overwriting_local_data(self):
+        bundle = sample_bundle()
+        existing = {
+            "classes": [{
+                "id": "local-class-6a", "name": "6e A",
+                "periodMode": "semestres", "teacherIds": ["local-teacher"],
+                "principalTeacherId": "local-principal",
+                "customLocalField": "à conserver",
+            }],
+            "settings": {"rooms": [{
+                "id": "local-room-b204", "name": "B204", "capacity": 40,
+                "equipment": ["tableau"], "customLocalField": "à conserver",
+            }]},
+        }
+        data, credentials, summary = importer.build_data(
+            bundle, existing,
+            password_hasher=lambda value: "HASH:" + value,
+            token_factory=lambda size: "generated-" + str(size),
+        )
+        self.assertEqual(len(data["classes"]), 2)
+        self.assertEqual(len(data["settings"]["rooms"]), 2)
+        local_class = next(x for x in data["classes"] if x["id"] == "local-class-6a")
+        self.assertEqual(local_class["periodMode"], "semestres")
+        self.assertEqual(local_class["principalTeacherId"], "local-principal")
+        self.assertEqual(local_class["customLocalField"], "à conserver")
+        self.assertIn("local-teacher", local_class["teacherIds"])
+        self.assertEqual(local_class["teacherIds"].count("local-teacher"), 1)
+        local_room = next(x for x in data["settings"]["rooms"] if x["id"] == "local-room-b204")
+        self.assertEqual(local_room["capacity"], 40)
+        self.assertEqual(local_room["customLocalField"], "à conserver")
+        self.assertEqual(next(x for x in data["students"] if x["first"] == "Alice")["classId"], "local-class-6a")
+        self.assertEqual(next(x for x in data["schedule"] if x["subject"] == "Français")["roomId"], "local-room-b204")
+        self.assertEqual(summary["classesReused"], 1)
+        self.assertEqual(summary["roomsReused"], 1)
+        self.assertEqual(len(credentials), 2)
+
+    def test_unassigned_teacher_profile_does_not_create_login_account(self):
+        bundle = sample_bundle()
+        bundle["teachers"].append({
+            "key": "optional", "first": "Professeur", "last": "Optionnel",
+            "subjects": ["Latin"], "classes": [],
+        })
+        result = self.validate(bundle)
+        self.assertFalse(result["errors"])
+        self.assertEqual(result["summary"]["unassignedTeachers"], 1)
+        self.assertEqual(result["summary"]["teacherAccounts"], 2)
+        data, credentials, _summary = importer.build_data(
+            bundle, {},
+            password_hasher=lambda value: "HASH:" + value,
+            token_factory=lambda size: "generated-" + str(size),
+        )
+        self.assertEqual(len(data["teachers"]), 3)
+        self.assertEqual(len(credentials), 2)
+        self.assertFalse(any(user.get("first") == "Professeur" for user in data["users"]))
 
     def test_subject_hours_reject_invalid_types_and_values(self):
         for bad in (True, "2", 0, 41):
@@ -530,16 +616,25 @@ class EstablishmentImportTests(unittest.TestCase):
         errors = "\\n".join(importer.validate_bundle(bundle)["errors"])
         self.assertIn("hoursBasis='not_allocated'", errors)
 
+    def test_empty_schedule_with_numeric_subject_requirements_is_structure_only(self):
+        bundle = sample_bundle()
+        bundle["schedule"] = []
+        result = self.validate(bundle)
+        self.assertFalse(result["errors"])
+        self.assertTrue(any("besoin(s) horaire(s)" in x for x in result["warnings"]))
+        self.assertEqual(result["quality"]["status"], "not_calculable")
+        self.assertIsNone(result["quality"]["weeklyGapHours"])
+        self.assertIsNone(result["quality"]["classDaysWithGaps"])
+        self.assertTrue(result["_normalized"]["classes"]["6A"]["subjectRequirements"])
+
     def test_empty_schedule_and_students_are_warnings_not_fatal(self):
         bundle = sample_bundle()
         bundle["students"] = []
         bundle["schedule"] = []
         bundle["classes"][0].pop("expectedStudentCount", None)
-        bundle["classes"][0]["subjectRequirements"] = []
         result = self.validate(bundle)
         self.assertFalse(result["errors"])
         self.assertTrue(result["warnings"])
-
 
 if __name__ == "__main__":
     unittest.main()
