@@ -204,10 +204,10 @@ Aucun abonnement de mise à jour ne doit être nécessaire. Les composants reten
 Une fois V25.2.0 publiée :
 - `main` : versions stables publiées uniquement ;
 - `beta` : intégration de la prochaine génération ;
-- branches temporaires courtes : une fonctionnalité ou un correctif précis, fusionnés dans `beta), puis supprimés ;
+- branches temporaires courtes : une fonctionnalité ou un correctif précis, fusionnés dans `beta`, puis supprimés ;
 - tags et releases : conservés pour toutes les versions livrées.
 
-La branche `beta` doit être créée depuis le commit exact de `main) après publication V25.2.0. Elle ne doit pas être créée depuis la branche de PR avant fusion.
+La branche `beta` doit être créée depuis le commit exact de `main` après publication V25.2.0. Elle ne doit pas être créée depuis la branche de PR avant fusion.
 
 Les anciennes branches encore porteuses de commits doivent être auditées avant suppression. Une PR fermée sans fusion n'est pas une preuve que sa branche ne contient rien d'utile.
 
@@ -216,7 +216,7 @@ Les anciennes branches encore porteuses de commits doivent être auditées avant
 1. Terminer la recette utilisateur de V25.2.0 sur une copie isolée.
 2. Corriger les écarts confirmés et relancer la CI de la tête exacte.
 3. Fusionner V25.2.0, valider `main), publier la release signée et vérifier la mise à jour sur la copie.
-4. Créer `beta) depuis `main) publié et actualiser la politique de branches.
+4. Créer `beta` depuis `main` publié et actualiser la politique de branches.
 5. Implémenter les préparations P0 de transport, plateforme et chemins.
 6. Construire le premier client MaClasse Desktop avec l'ENT existant, sans Collabora dans cette toute première étape.
 7. Installer le serveur V26 en réutilisant les données V25.2.0, puis valider le retour arrière.
