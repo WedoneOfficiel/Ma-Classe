@@ -397,7 +397,7 @@ def verify_establishment_generator(page, output_dir: Path) -> None:
     language_domain_group=language_domain.locator('xpath=ancestor::details[contains(@class,"establishmentSubjectLevel")]')
     language_domain_group.evaluate('(el)=>{el.open=true}')
     expect(language_domain_group.locator('.establishmentSubjectGroupCount')).to_have_text("8 matière(s)")
-    arts_row=modal.locator('#establishmentSubjectRows [data-plan-row="subject"]:has([data-field="subject"][value="Arts appliqués et culture artistique"])').first
+    arts_row=modal.locator('#establishmentSubjectRows [data-plan-row="subject"]:has([data-field="subject"][value="Arts appliqués et culture artistique"]):has([data-field="level"][value="Première professionnelle"])').first
     arts_hours=arts_row.locator('[data-field="hoursPerWeek"]')
     expect(arts_hours).to_have_value("0.93")
     if not arts_hours.evaluate("(el)=>el.checkValidity()"):
