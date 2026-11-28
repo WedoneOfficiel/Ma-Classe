@@ -135,6 +135,7 @@
                     "weekly",
                     "cycle_average",
                     "annual_to_weekly",
+                    "annual_volume",
                     "not_allocated",
                     "global_cycle",
                     "specialty_choice"
