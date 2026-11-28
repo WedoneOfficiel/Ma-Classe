@@ -1990,10 +1990,13 @@ function savePlannerRoom(e,i=null){
  const r={id:roomId,name,site,type:String(o.type||'classroom'),capacity,equipment:String(o.equipment||'').split(',').map(x=>x.trim()).filter(Boolean),unavailable};
  db.settings.rooms??=[];
  if(i===null)db.settings.rooms.push(r);else db.settings.rooms[i]=r;
- if(previousObject.name&&previousObject.name!==name){
+ const previousSite=String(previousObject.site||'').trim();
+ const previousLabel=previousSite?previousSite+' — '+String(previousObject.name||''):String(previousObject.name||'');
+ const nextLabel=site?site+' — '+name:name;
+ if(previousLabel&&previousLabel!==nextLabel){
   db.schedule.forEach(slot=>{
-   if(String(slot.roomId||'')===String(roomId)||(!slot.roomId&&String(slot.room||'').trim()===String(previousObject.name).trim())){
-    slot.room=name;slot.roomId=roomId;
+   if(String(slot.roomId||'')===String(roomId)||(!slot.roomId&&String(slot.room||'').trim()===previousLabel)){
+    slot.room=nextLabel;slot.roomId=roomId;
    }
   });
  }
