@@ -236,7 +236,16 @@ const sthr=Array.from(sthrSandbox.result);
 assert(sthr.some(x=>x.level==='Seconde STHR'&&x.subject==='Sciences et technologies culinaires'&&x.hoursPerWeek===4),'La seconde STHR doit avoir son programme spécifique.');
 assert(!sthr.some(x=>x.level==='Seconde générale et technologique'),'La seconde STHR ne doit pas recevoir à tort la grille générale de seconde.');
 
-assert(pick('Lycée professionnel','Seconde professionnelle','Enseignements professionnels de la spécialité').details.includes('450 h annuelles'),'Les horaires professionnels doivent rester reliés à leurs volumes annuels.');
+const bacSecondProfessional=pick('Lycée professionnel','Seconde professionnelle','Enseignement professionnel');
+assert.strictEqual(bacSecondProfessional.hoursPerWeek,null,'Le bac professionnel doit conserver les volumes annuels sans créer un faux horaire hebdomadaire.');
+assert.strictEqual(bacSecondProfessional.hoursBasis,'annual_volume','Le statut annual_volume doit être explicite.');
+assert(bacSecondProfessional.details.includes('360 heures annuelles'),'La seconde professionnelle doit reprendre les 360 h d’enseignement professionnel.');
+assert.strictEqual(pick('Lycée professionnel','Seconde professionnelle','Français, histoire-géographie et enseignement moral et civique').details.includes('120 heures annuelles'),true,'La seconde pro doit reprendre 120 h de français/HG/EMC.');
+assert.strictEqual(pick('Lycée professionnel','Première professionnelle','Réalisation d’un projet').details.includes('42 heures annuelles'),true,'La première pro doit reprendre 42 h de projet.');
+assert.strictEqual(pick('Lycée professionnel','Terminale professionnelle','Enseignement professionnel').details.includes('273 heures annuelles'),true,'La terminale 2026 doit reprendre 273 h d’enseignement professionnel.');
+assert.strictEqual(pick('Lycée professionnel','Terminale professionnelle','Soutien au parcours').details.includes('39 heures annuelles'),true,'La terminale 2026 doit reprendre 39 h de soutien au parcours.');
+assert(pick('Lycée professionnel','Terminale professionnelle','Deux semaines dédiées au parcours personnalisé de fin de terminale'),'Les deux semaines du parcours personnalisé doivent être explicites.');
+
 const curriculum2027={};
 vm.runInNewContext(generatorSource.slice(curriculumStart,curriculumEnd)+'\nresult=mcNationalCurriculumCatalog(["Élémentaire"],[],[],"2027-2028");',curriculum2027);
 const elementary2027=Array.from(curriculum2027.result);
@@ -244,6 +253,7 @@ assert.strictEqual(elementary2027.find(x=>x.level==='CE1'&&x.subject==='Sciences
 assert(!elementary2027.some(x=>x.level==='CE1'&&x.subject==='Questionner le monde et enseignement moral et civique'),'La grille précédente ne doit plus être utilisée au CE1 à partir de 2027.');
 assert(generatorSource.includes('function prefillNationalCurriculum()')&&generatorSource.includes('Préremplir les programmes nationaux'),'Le formulaire doit disposer d’une commande de préremplissage.');
 assert(generatorSource.includes('name="extraSubjects"'),'L’établissement doit pouvoir ajouter des matières complémentaires.');
+assert(generatorSource.includes('annual_volume')&&generatorSource.includes('ne doit jamais être converti en horaire hebdomadaire inventé'),'Le prompt doit préserver les volumes annuels sans les convertir en heures hebdomadaires inventées.');
 assert(generatorSource.includes('curriculumMode')&&generatorSource.includes('techSeries')&&generatorSource.includes('generalSpecialties'),'Le régime et les séries/spécialités doivent être mémorisés.');
 
 const nullHoursValidationStart=generatorSource.indexOf('function validateEstablishmentBrief(brief){');
