@@ -621,7 +621,7 @@ def validate_bundle(bundle, existing_data=None):
     requested_usernames = set()
     for key, record in teachers.items():
         username = record["username"]
-        has_class_assignment = bool(record["classes"]) or any(
+        has_class_assignment = bool(record["classes"]) or bool(record["serviceAssignments"]) or any(
             key in classroom["teachers"] or classroom["principalTeacher"] == key
             for classroom in classes.values()
         )
