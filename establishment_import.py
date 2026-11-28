@@ -409,7 +409,7 @@ def validate_bundle(bundle, existing_data=None):
                 )
                 allowed_hour_bases = {
                     "weekly", "cycle_average", "annual_to_weekly",
-                    "not_allocated", "global_cycle", "specialty_choice",
+                    "not_allocated", "annual_volume", "global_cycle", "specialty_choice",
                 }
                 if hours_basis not in allowed_hour_bases:
                     errors.append(f"Classe {key} : hoursBasis n'est pas reconnu.")
@@ -428,10 +428,10 @@ def validate_bundle(bundle, existing_data=None):
                 )
                 raw_hours = req.get("hoursPerWeek")
                 if raw_hours is None:
-                    if hours_basis != "not_allocated" or not details:
+                    if hours_basis not in ("not_allocated", "annual_volume") or not details:
                         errors.append(
                             f"Classe {key} : un horaire nul exige hoursBasis='not_allocated' "
-                            "et un détail pédagogique explicite."
+                            "ou 'annual_volume' et un détail pédagogique explicite."
                         )
                     hours = None
                 else:
@@ -442,7 +442,7 @@ def validate_bundle(bundle, existing_data=None):
                         if not (0 < hours <= 40):
                             raise ValueError()
                     except (TypeError, ValueError):
-                        errors.append(f"Classe {key} : hoursPerWeek doit être compris entre 0 et 40, ou nul avec not_allocated.")
+                        errors.append(f"Classe {key} : hoursPerWeek doit être compris entre 0 et 40, ou nul avec not_allocated/annual_volume.")
                         hours = 0
                 group = _text(req.get("group", ""), f"Classe {key} : groupe de matière", errors, maximum=80)
                 clean_requirements.append({
@@ -832,7 +832,7 @@ def validate_bundle(bundle, existing_data=None):
             # Un domaine sans quota horaire autonome (maternelle) ou un volume
             # global de cycle ne doit pas être comparé à un cours disciplinaire
             # individuel : seule la répartition réellement décidée est planifiée.
-            if requirement.get("hoursBasis") in ("not_allocated", "global_cycle", "specialty_choice"):
+            if requirement.get("hoursBasis") in ("not_allocated", "annual_volume", "global_cycle", "specialty_choice"):
                 continue
             requested_group = requirement["group"]
             if requested_group and requested_group not in all_groups:
