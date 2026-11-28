@@ -385,7 +385,7 @@ def verify_establishment_generator(page, output_dir: Path) -> None:
     prefetched_classes=modal.locator('#establishmentClassRows [data-plan-row="class"]')
     prefetched_subjects=modal.locator('#establishmentSubjectRows [data-plan-row="subject"]')
     expect(prefetched_classes).to_have_count(7)
-    expect(prefetched_subjects).to_have_count(56)
+    expect(prefetched_subjects).to_have_count(72)
     subject_groups=modal.locator('#establishmentSubjectRows .establishmentSubjectLevel')
     expect(subject_groups).to_have_count(7)
     if subject_groups.evaluate_all("els=>els.some(el=>el.open)"):
@@ -399,9 +399,11 @@ def verify_establishment_generator(page, output_dir: Path) -> None:
     expect(language_domain_group.locator('.establishmentSubjectGroupCount')).to_have_text("8 matière(s)")
     arts_row=modal.locator('#establishmentSubjectRows [data-plan-row="subject"]:has([data-field="subject"][value="Arts appliqués et culture artistique"]):has([data-field="level"][value="Première professionnelle"])').first
     arts_hours=arts_row.locator('[data-field="hoursPerWeek"]')
-    expect(arts_hours).to_have_value("0.93")
-    if not arts_hours.evaluate("(el)=>el.checkValidity()"):
-        raise AssertionError("Une moyenne annuelle Bac Pro décimale doit être modifiable et valide dans le formulaire.")
+    expect(arts_hours).to_have_value("")
+    expect(arts_row.locator('[data-field="hoursBasis"]')).to_have_value("annual_volume")
+    expect(arts_row.locator('[data-field="details"]')).to_contain_text("28 heures annuelles")
+    if arts_hours.evaluate("(el)=>el.value!==''"):
+        raise AssertionError("Un volume annuel Bac Pro ne doit pas être converti en horaire hebdomadaire.")
     if language_domain.locator(".hint").inner_text().find("BO n°")>=0:
         raise AssertionError("Les références officielles ne doivent pas être affichées dans les champs du configurateur.")
     # Le préremplissage ne renseigne jamais les effectifs : seul l'établissement les connaît.
